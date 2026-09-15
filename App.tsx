@@ -279,7 +279,7 @@ const App: React.FC = () => {
               <Route path="/attendance" element={user ? <AttendancePage /> : <Navigate to="/auth" />} />
               <Route path="/calculateur" element={user ? <DensityCalculatorPage /> : <Navigate to="/auth" />} />
 
-              <Route path="/admis" element={user?.role === 'admin' ? <AdminDashboardPage /> : <Navigate to="/" />} />
+              <Route path="/formations" element={user?.role === 'admin' ? <AdminDashboardPage /> : <Navigate to="/" />} />
             </Routes>
           </main>
         </div>

@@ -140,34 +140,34 @@ export default function WeatherPage() {
     }
   };
 
+  // Conseil agricole généré localement (règles simples à partir des données météo réelles).
+  // NOTE : une version antérieure appelait api.anthropic.com directement depuis le navigateur,
+  // sans clé/authentification — l'appel échouait donc systématiquement (401) et retombait sur
+  // un texte générique codé en dur, en se faisant passer pour un conseil "IA". Retiré au profit
+  // d'une génération déterministe et honnête, qui fonctionne aussi hors ligne. À remplacer par un
+  // vrai appel LLM (via un backend qui protège la clé) quand ce backend existera.
   const generateAgriAdvice = async (data: WeatherData) => {
     setIsGeneratingAdvice(true);
-    try {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 1000,
-          messages: [
-            { 
-              role: "user", 
-              content: `En tant qu'expert agricole au Sénégal, donne 3-4 phrases de conseils pratiques et concrets pour un agriculteur à ${data.city} (${data.region}) sachant qu'il fait ${data.temp}°C, humidité ${data.humidity}%, vent ${data.windSpeed}km/h (${data.windDir}), chance de pluie ${data.rainChance}%. Focus sur l'irrigation, la protection des cultures contre le vent et l'harmattan. Sois direct et actionnable.`
-            }
-          ],
-        })
-      });
+    const tips: string[] = [];
 
-      const result = await response.json();
-      const text = result.content?.[0]?.text || "Arrosage recommandé tôt le matin pour limiter l'évaporation.";
-      setAdvice(text);
-    } catch (e) {
-      setAdvice("Conseil : Arrosez abondamment en soirée. Le vent de l'Harmattan assèche rapidement les sols. Protégez les jeunes plants avec des brise-vents naturels.");
-    } finally {
-      setIsGeneratingAdvice(false);
+    if (data.rainChance >= 60) {
+      tips.push(`Forte chance de pluie (${data.rainChance}%) : reportez l'irrigation et les traitements phytosanitaires prévus aujourd'hui.`);
+    } else if (data.humidity < 30 && data.temp >= 32) {
+      tips.push(`Air très sec (humidité ${data.humidity}%) et chaleur (${data.temp}°C) : arrosez tôt le matin ou en soirée pour limiter l'évaporation.`);
+    } else if (data.temp >= 32) {
+      tips.push(`Forte chaleur prévue (${data.temp}°C) : privilégiez l'irrigation aux heures fraîches, avant 9h ou après 17h.`);
+    } else {
+      tips.push(`Conditions modérées (${data.temp}°C, humidité ${data.humidity}%) : maintenez un arrosage régulier le matin.`);
     }
+
+    if (data.windSpeed >= 25) {
+      tips.push(`Vent soutenu (${data.windSpeed} km/h, ${data.windDir}) : protégez les jeunes plants avec des brise-vents et évitez les traitements par pulvérisation.`);
+    } else if (data.humidity < 35) {
+      tips.push(`Risque d'harmattan : surveillez le dessèchement du sol en surface et paillez si possible.`);
+    }
+
+    setAdvice(tips.join(' '));
+    setIsGeneratingAdvice(false);
   };
 
   // Fonction pour trouver la région la plus proche

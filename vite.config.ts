@@ -14,9 +14,11 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [react()],
     define: {
-      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || env.VITE_API_KEY || "AIzaSyDX8yiUmGbamVuGU_MjsapAUXduoPprX8s"),
-      'process.env.VITE_API_KEY': JSON.stringify(env.VITE_API_KEY || env.VITE_GEMINI_API_KEY || "AIzaSyDX8yiUmGbamVuGU_MjsapAUXduoPprX8s"),
-      '__API_KEY__': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || "AIzaSyDX8yiUmGbamVuGU_MjsapAUXduoPprX8s")
+      // Plus de clé en dur ici : la clé doit venir de .env.local (VITE_GEMINI_API_KEY),
+      // jamais d'un secret codé en clair dans un fichier versionné.
+      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || env.VITE_API_KEY || ""),
+      'process.env.VITE_API_KEY': JSON.stringify(env.VITE_API_KEY || env.VITE_GEMINI_API_KEY || ""),
+      '__API_KEY__': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || "")
     },
     resolve: {
       alias: {

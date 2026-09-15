@@ -1,9 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 
-// ✅ ATTENTION : Bien mettre ".co" à la fin, pas ".com"
-const supabaseUrl = 'https://seroxqktllcdjzgyloym.supabase.co';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// TA CLÉ (Celle que tu as donnée. Si ça échoue plus tard, cherche celle qui commence par "eyJ...")
-const supabaseKey = 'sb_publishable_j2Egkj70BGsuGFUMT1dH6A_xUIDu1fZ';
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error(
+    "Variables VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY manquantes. Ajoutez-les dans .env.local."
+  );
+}
 
 export const supabase = createClient(supabaseUrl, supabaseKey);

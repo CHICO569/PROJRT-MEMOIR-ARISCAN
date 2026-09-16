@@ -241,11 +241,11 @@ const PestDetectionPage: React.FC = () => {
               </p>
 
               <button 
-                onClick={() => navigate('/academie', { state: { topic: result.threatName } })}
+                onClick={() => setError('Tutoriel vidéo indisponible après suppression du module Académie.')}
                 className="bg-white text-gray-900 px-10 py-5 rounded-[30px] font-black uppercase text-[10px] tracking-widest flex items-center gap-4 hover:bg-gray-100 transition-all shadow-xl group/vid"
               >
                 <Video className="w-5 h-5 text-[#D4A373] group-hover/vid:scale-110 transition-transform" />
-                Regarder le tutoriel vidéo
+                Tutoriel vidéo non disponible
               </button>
             </div>
 

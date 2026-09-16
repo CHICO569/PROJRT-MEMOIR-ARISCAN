@@ -19,6 +19,8 @@ dist-ssr
 # Python virtual environment
 venv
 .venv
+__pycache__
+*.pyc
 
 # Editor directories and files
 .vscode/*

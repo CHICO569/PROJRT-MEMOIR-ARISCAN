@@ -3,12 +3,10 @@ import React, { useState } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
-  CloudSun, Microscope, Bot, BookOpen, Mic, ArrowUpRight,
-  Scan, Sparkles, TrendingUp, Play, Sun, Info, Key, Settings,
-  ChevronRight, LayoutGrid, Shield, Lightbulb,
-  MessageSquare, BookMarked, BrainCircuit, Globe
+  CloudSun, Microscope, Scan, Bot, ArrowUpRight,
+  Sparkles, TrendingUp, ChevronRight, Lightbulb,
+  BrainCircuit
 } from 'lucide-react';
-import VoiceAssistant from '../components/VoiceAssistant';
 import { useAuth } from '../App';
 
 const { Link } = ReactRouterDOM as any;
@@ -21,7 +19,6 @@ export const AgriScanLogo: React.FC<{ className?: string }> = ({ className }) =>
 );
 
 export default function HomePage() {
-  const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const { user } = useAuth();
 
   return (
@@ -91,24 +88,7 @@ export default function HomePage() {
             </div>
           </Link>
 
-          {/* 2. VISION IA (1x1) */}
-          <Link 
-            to="/vision"
-            className="md:col-span-1 bg-[#051610] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group hover:brightness-110 transition-all text-white relative overflow-hidden"
-          >
-            <div className="flex justify-between items-start">
-              <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center border border-white/5 group-hover:rotate-12 transition-transform">
-                <Scan className="w-6 h-6 text-[#D4A373]" />
-              </div>
-              <Sparkles className="w-5 h-5 text-white/20 animate-pulse" />
-            </div>
-            <div className="mt-12">
-              <h3 className="text-3xl font-black uppercase tracking-tighter leading-none mb-2">Vision IA</h3>
-              <p className="text-[9px] font-black uppercase tracking-widest text-white/40">Ravageurs</p>
-            </div>
-          </Link>
-
-          {/* 3. MÉTÉO (1x1) */}
+          {/* 2. MÉTÉO (1x1) */}
           <Link 
             to="/meteo"
             className="md:col-span-1 bg-[#7B4B2A] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group hover:brightness-110 transition-all text-white"
@@ -126,51 +106,7 @@ export default function HomePage() {
             </div>
           </Link>
 
-          {/* 4. MARCHÉ (1x1) */}
-          <Link 
-            to="/marketplace"
-            className="md:col-span-1 bg-[#F9F7F2] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group border border-[#D4A373]/10 hover:bg-white hover:shadow-xl transition-all"
-          >
-            <div className="flex justify-between items-start">
-               <TrendingUp className="w-10 h-10 text-[#2D6A4F] group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-               <span className="bg-[#2D6A4F]/10 text-[#2D6A4F] px-3 py-1 rounded-lg text-[9px] font-black">+5.2%</span>
-            </div>
-            <div className="mt-12">
-               <h4 className="text-3xl font-black uppercase tracking-tighter text-[#1B4332] mb-1">Marché</h4>
-               <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">Vente & Troc</p>
-            </div>
-          </Link>
-
-          {/* 6. CONSEIL VOCAL (2x1) */}
-          <div 
-            onClick={() => setIsVoiceOpen(true)}
-            className="md:col-span-2 bg-[#051610] rounded-[40px] md:rounded-[50px] p-8 md:px-12 flex items-center justify-between group cursor-pointer hover:brightness-125 transition-all text-white relative overflow-hidden shadow-2xl"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-            
-            <div className="relative z-10">
-               <div className="bg-white/5 px-4 py-2 rounded-full w-fit mb-4 border border-white/5">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-white/50">Canal Audio Live</span>
-               </div>
-               <h3 className="text-4xl md:text-6xl font-black uppercase tracking-tighter">Conseil <br/>Vocal.</h3>
-            </div>
-            <div className="w-24 h-24 md:w-32 md:h-32 bg-[#D4A373] rounded-full flex items-center justify-center text-gray-950 shadow-[0_0_50px_rgba(212,163,115,0.3)] group-hover:scale-110 transition-transform relative z-10">
-               <Mic className="w-10 h-10 md:w-14 md:h-14 animate-pulse" />
-            </div>
-          </div>
-
-          {/* 7. ACADÉMIE (1x1) */}
-          <Link 
-            to="/academie"
-            className="md:col-span-1 bg-white rounded-[40px] md:rounded-[50px] p-8 flex flex-col items-center justify-center group border border-gray-100 hover:shadow-2xl transition-all"
-          >
-             <div className="w-14 h-14 bg-gray-50 rounded-3xl flex items-center justify-center mb-5 group-hover:bg-[#D4A373] transition-colors">
-               <Play className="w-8 h-8 text-[#D4A373] fill-[#D4A373] group-hover:text-white group-hover:fill-white transition-colors" />
-             </div>
-             <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-900">Académie</h4>
-          </Link>
-
-          {/* 8. AGRIBOT (1x1) */}
+          {/* 6. AGRIBOT (1x1) */}
           <Link 
             to="/chat"
             className="md:col-span-1 bg-[#1B4332] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group hover:brightness-110 transition-all text-white shadow-lg"
@@ -210,7 +146,6 @@ export default function HomePage() {
         </div>
       </div>
 
-      <VoiceAssistant isOpen={isVoiceOpen} onClose={() => setIsVoiceOpen(false)} />
     </div>
   );
 }

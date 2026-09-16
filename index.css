@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* Le projet pilote le mode sombre en ajoutant/retirant la classe "dark" sur
+   <html> (voir App.tsx, toggleTheme). Tailwind v4 utilise par défaut la
+   media query prefers-color-scheme pour le variant "dark:" — cette ligne
+   restaure le comportement par classe déjà utilisé partout dans le code. */
+@custom-variant dark (&:where(.dark, .dark *));

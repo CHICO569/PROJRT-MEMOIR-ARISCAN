@@ -3,7 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import { 
   Calculator, Ruler, Map as MapIcon, ChevronRight, 
-  CheckCircle, Zap, Info, Target, ShoppingBag, 
+  CheckCircle, Zap, Info, Target, 
   ArrowRight, Maximize2, Layers, MoveRight, Grid3X3, Play, X, Weight,
   RefreshCw, ShoppingCart
 } from 'lucide-react';
@@ -11,12 +11,11 @@ import { CROPS } from '../constants';
 import { motion, AnimatePresence } from 'framer-motion';
 import BackButton from '../components/BackButton';
 
-const { Link, useLocation, useNavigate } = ReactRouterDOM as any;
+const { Link, useLocation } = ReactRouterDOM as any;
 const MotionDiv = motion.div as any;
 
 const DensityCalculatorPage: React.FC = () => {
   const location = useLocation();
-  const navigate = useNavigate();
   const [length, setLength] = useState<number>(20);
   const [width, setWidth] = useState<number>(10);
   const [selectedCropId, setSelectedCropId] = useState<string>('');
@@ -60,8 +59,7 @@ const DensityCalculatorPage: React.FC = () => {
   }, [plants, selectedCrop]);
 
   const handleOrderIntrants = () => {
-    // Redirection vers le marché avec le nom de la culture en paramètre de recherche
-    navigate('/marketplace', { state: { search: selectedCrop.name.split(' ')[0] } });
+    alert('Le module Marché a été retiré. Consultez les fournisseurs locaux hors ligne.');
   };
 
   if (!selectedCropId && CROPS.length > 0) {

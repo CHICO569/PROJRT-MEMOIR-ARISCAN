@@ -3,8 +3,8 @@ import React, { useState, useEffect, createContext, useContext } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import {
   Menu, X, Home, Map as MapIcon,
-  ShoppingBag, BookOpen, User as UserIcon,
-  LogOut, Scan, Key, Lightbulb
+  User as UserIcon, Key, Lightbulb,
+  Sun, Moon
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { supabase } from './supabaseClient';
@@ -15,17 +15,15 @@ import { RegisteredUser } from './types';
 // Pages
 import HomePage from './pages/HomePage';
 import SoilAnalysisPage from './pages/SoilAnalysisPage';
-import MarketplacePage from './pages/MarketplacePage';
+import SoilAnalysisFlow from './pages/SoilAnalysisFlow';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
 import WeatherPage from './pages/WeatherPage';
-import PestDetectionPage from './pages/PestDetectionPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AIChatPage from './pages/AIChatPage';
-import AcademyPage from './pages/AcademyPage';
 import KnowledgePage from './pages/KnowledgePage';
 import InteractiveMapPage from './pages/InteractiveMapPage';
-import AttendancePage from './pages/AttendancePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SavoirsFormPage from './pages/SavoirsFormPage';
 
 const { HashRouter, Routes, Route, Link, useLocation, Navigate } = ReactRouterDOM as any;
@@ -53,7 +51,14 @@ export const UserDB = {
   getActiveSessionCount: () => 1
 };
 
-interface UserData extends RegisteredUser { verifiedAt?: string; loginHistory?: any[]; }
+interface UserData extends RegisteredUser { 
+  verifiedAt?: string; 
+  loginHistory?: any[]; 
+  phone?: string; 
+  avatar?: string; 
+  speculation?: string; 
+  region?: string; 
+}
 
 interface AuthContextType {
   user: UserData | null;
@@ -62,6 +67,8 @@ interface AuthContextType {
   isDemoMode: boolean;
   setDemoMode: (val: boolean) => void;
   openKeySelector: () => Promise<void>;
+  theme: 'light' | 'dark';
+  toggleTheme: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -70,33 +77,31 @@ const AuthContext = createContext<AuthContextType>({
   logout: () => { },
   isDemoMode: true,
   setDemoMode: () => { },
-  openKeySelector: async () => { }
+  openKeySelector: async () => { },
+  theme: 'light',
+  toggleTheme: () => { }
 });
 
 export const useAuth = () => useContext(AuthContext);
 
 const NAV_LINKS = [
   { name: 'Accueil', path: '/', icon: Home },
-  { name: 'Pointage', path: '/attendance', icon: Scan },
-  { name: 'Ravageurs', path: '/vision', icon: Scan },
   { name: 'Savoirs', path: '/savoirs', icon: Lightbulb },
-  { name: 'Marché', path: '/marketplace', icon: ShoppingBag },
-  { name: 'Académie', path: '/academie', icon: BookOpen },
   { name: 'Carte', path: '/carte', icon: MapIcon },
 ];
 
 // --- HEADER ---
 const Header: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, logout, openKeySelector, isDemoMode } = useAuth();
+  const { user, logout, openKeySelector, isDemoMode, theme, toggleTheme } = useAuth();
   const location = useLocation();
 
   return (
-    <header className="sticky top-0 z-[100] bg-white/80 backdrop-blur-xl border-b border-gray-100">
+    <header className="sticky top-0 z-[100] bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800 transition-colors duration-300">
       <div className="max-w-[1800px] mx-auto px-8 h-24 flex items-center justify-between gap-8">
         <div className="flex items-center gap-6 shrink-0">
           <Link to="/" className="flex items-center space-x-2 group">
-            <span className="text-4xl font-black text-[#1B4332] leading-none tracking-tighter uppercase">
+            <span className="text-4xl font-black text-[#1B4332] dark:text-white leading-none tracking-tighter uppercase">
               AGRISCAN<span className="text-[#D4A373]">+</span>
             </span>
           </Link>
@@ -108,7 +113,7 @@ const Header: React.FC = () => {
               <Link
                 key={link.path}
                 to={link.path}
-                className={`px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 text-[#1B4332]' : 'text-gray-400 hover:text-gray-600'}`}
+                className={`px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 dark:bg-gray-800 text-[#1B4332] dark:text-white' : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}`}
               >
                 {link.name}
               </Link>
@@ -117,31 +122,31 @@ const Header: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3 shrink-0">
+          {/* Theme Toggle Button */}
+          <button
+            onClick={toggleTheme}
+            title={theme === 'light' ? "Passer en Mode Sombre" : "Passer en Mode Clair"}
+            className="p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
+          >
+            {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5 text-yellow-500" />}
+          </button>
+
           <button
             onClick={openKeySelector}
             title={isDemoMode ? "Mode Démo Gratuit" : "Mode Réel Actif"}
-            className={`p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 text-orange-500 border-orange-100' : 'bg-green-50 text-green-600 border-green-100'}`}
+            className={`p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 dark:bg-orange-950/20 text-orange-500 border-orange-100 dark:border-orange-900/30' : 'bg-green-50 dark:bg-green-950/20 text-green-600 border-green-100 dark:border-green-900/30'}`}
           >
             <Key className="w-5 h-5" />
-            <div className={`absolute top-2 right-2 w-2 h-2 rounded-full border border-white ${isDemoMode ? 'bg-orange-400' : 'bg-green-500 animate-pulse'}`} />
+            <div className={`absolute top-2 right-2 w-2 h-2 rounded-full border border-white dark:border-gray-900 ${isDemoMode ? 'bg-orange-400' : 'bg-green-500 animate-pulse'}`} />
           </button>
 
-          {user ? (
-            <div className="flex items-center gap-3">
-              <Link to="/profile" className="w-11 h-11 rounded-2xl bg-gray-900 text-white flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
-                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
-              </Link>
-              <button onClick={logout} className="p-2.5 text-gray-300 hover:text-red-500 transition-all">
-                <LogOut className="w-5 h-5" />
-              </button>
-            </div>
-          ) : (
-            <Link to="/auth" className="bg-[#1B4332] text-white px-8 py-3.5 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:bg-[#2D6A4F] transition-all">
-              Connexion
+          <div className="flex items-center gap-3">
+            <Link to="/profile" className="w-11 h-11 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
+              P
             </Link>
-          )}
+          </div>
 
-          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-3 bg-gray-50 rounded-2xl text-gray-500">
+          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-500 dark:text-gray-400">
             {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
@@ -153,7 +158,7 @@ const Header: React.FC = () => {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="lg:hidden absolute top-24 left-0 w-full bg-white border-b border-gray-100 shadow-2xl p-8 z-[99]"
+            className="lg:hidden absolute top-24 left-0 w-full bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-2xl p-8 z-[99]"
           >
             <div className="grid grid-cols-2 gap-4">
               {NAV_LINKS.map((link) => (
@@ -161,7 +166,7 @@ const Header: React.FC = () => {
                   key={link.path}
                   to={link.path}
                   onClick={() => setIsOpen(false)}
-                  className={`flex items-center space-x-3 p-5 rounded-3xl font-black uppercase text-[10px] tracking-widest ${location.pathname === link.path ? 'bg-[#1B4332] text-white shadow-lg' : 'bg-gray-50 text-gray-500'}`}
+                  className={`flex items-center space-x-3 p-5 rounded-3xl font-black uppercase text-[10px] tracking-widest ${location.pathname === link.path ? 'bg-[#1B4332] dark:bg-white text-white dark:text-gray-900 shadow-lg' : 'bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400'}`}
                 >
                   <link.icon className="w-4 h-4" />
                   <span>{link.name}</span>
@@ -177,9 +182,27 @@ const Header: React.FC = () => {
 
 // --- APP ---
 const App: React.FC = () => {
-  const [user, setUser] = useState<UserData | null>(null);
+  const demoUser: UserData = {
+    id: 'demo-1',
+    email: 'demo@local',
+    name: 'Utilisateur Demo',
+    phone: '',
+    role: 'user',
+    region: 'Demo',
+    speculation: 'Demo',
+    kycLevel: 'Bronze',
+    createdAt: new Date().toISOString(),
+    lastLogin: new Date().toISOString(),
+    location: 'Dakar, Sénégal',
+    verifiedAt: new Date().toISOString(),
+    loginHistory: [
+      { device: 'Navigateur', date: new Date().toLocaleString(), location: 'Local' },
+    ],
+  };
+
+  const [user, setUser] = useState<UserData | null>(demoUser);
   const [isDemoMode, setDemoMode] = useState(true);
-  const [loadingSession, setLoadingSession] = useState(true);
+  const [loadingSession, setLoadingSession] = useState(false);
 
   useEffect(() => {
     // --- C'EST ICI QUE J'AI CORRIGÉ L'ERREUR ---
@@ -233,6 +256,25 @@ const App: React.FC = () => {
     return () => subscription.unsubscribe();
   }, []);
 
+  // --- THEME STATE & EFFECTS ---
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    return (localStorage.getItem('agriscan_theme') as 'light' | 'dark') || 'light';
+  });
+
+  useEffect(() => {
+    const root = window.document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    localStorage.setItem('agriscan_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+  };
+
   const login = (userData: UserData) => { setUser(userData); };
 
   const logout = async () => {
@@ -248,51 +290,79 @@ const App: React.FC = () => {
 
   if (loadingSession) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FDFCF8]">
+      <div className="min-h-screen flex items-center justify-center bg-[#FDFCF8] dark:bg-gray-950 transition-colors duration-300">
         <div className="flex flex-col items-center gap-4">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#2D6A4F]"></div>
-          <p className="text-[#1B4332] font-black text-xs uppercase tracking-widest">Chargement...</p>
+          <p className="text-[#1B4332] dark:text-white font-black text-xs uppercase tracking-widest">Chargement...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isDemoMode, setDemoMode, openKeySelector }}>
+    <AuthContext.Provider value={{ user, login, logout, isDemoMode, setDemoMode, openKeySelector, theme, toggleTheme }}>
       <HashRouter>
-        <div className="min-h-screen flex flex-col bg-[#FDFCF8]">
+        <div className="min-h-screen flex flex-col bg-[#FDFCF8] dark:bg-gray-950 text-gray-900 dark:text-white transition-colors duration-300">
           <Header />
           <main className="flex-grow">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/auth" element={!user ? <AuthPage /> : <Navigate to="/" replace />} />
-
-              <Route path="/savoirs" element={user ? <KnowledgePage /> : <Navigate to="/auth" />} />
-              <Route path="/analyse-sol" element={user ? <SoilAnalysisPage /> : <Navigate to="/auth" />} />
-              <Route path="/marketplace" element={user ? <MarketplacePage /> : <Navigate to="/auth" />} />
-              <Route path="/vision" element={user ? <PestDetectionPage /> : <Navigate to="/auth" />} />
-              <Route path="/profile" element={user ? <ProfilePage /> : <Navigate to="/auth" />} />
-              <Route path="/meteo" element={user ? <WeatherPage /> : <Navigate to="/auth" />} />
-              <Route path="/academie" element={user ? <AcademyPage /> : <Navigate to="/auth" />} />
-              <Route path="/chat" element={user ? <AIChatPage /> : <Navigate to="/auth" />} />
-              <Route path="/carte" element={user ? <InteractiveMapPage /> : <Navigate to="/auth" />} />
-              <Route path="/attendance" element={user ? <AttendancePage /> : <Navigate to="/auth" />} />
-              {/* "/calculateur" retire du routing : DensityCalculatorPage.tsx utilise une
-                  formule de semis et un referentiel de cultures differents de
-                  backend/app/agents/semis_agent.py (voir commentaire en tete de ce fichier
-                  agent) -- afficherait un resultat divergent du vrai backend. Fichier
-                  conserve sur disque, non supprime ; a rebrancher sur POST /api/itk plus
-                  tard si une UI dediee est necessaire. */}
-
-              {/* BLOC C (squelette savoirs endogenes) : pas encore de lien de menu, page
-                  atteignable directement par URL pour test. */}
-              <Route path="/savoirs-form" element={<SavoirsFormPage />} />
-              <Route path="/formations" element={user?.role === 'admin' ? <AdminDashboardPage /> : <Navigate to="/" />} />
-            </Routes>
+            <AnimatedRoutes />
           </main>
         </div>
       </HashRouter>
     </AuthContext.Provider>
+  );
+};
+
+// --- ROUTE TRANSITION WRAPPER ---
+const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  return (
+    <MotionDiv
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -12 }}
+      transition={{ duration: 0.2, ease: "easeInOut" }}
+      className="w-full h-full"
+    >
+      {children}
+    </MotionDiv>
+  );
+};
+
+// --- ANIMATED ROUTES WITH ANIMATE PRESENCE ---
+const AnimatedRoutes: React.FC = () => {
+  const location = useLocation();
+  return (
+    <AnimatePresence mode="wait">
+      <Routes location={location} key={location.pathname}>
+        <Route path="/" element={<PageTransition><HomePage /></PageTransition>} />
+        <Route path="/auth" element={<PageTransition><AuthPage /></PageTransition>} />
+        <Route path="/reset-password" element={<PageTransition><ResetPasswordPage /></PageTransition>} />
+        <Route path="/savoirs" element={<PageTransition><KnowledgePage /></PageTransition>} />
+        <Route path="/analyse-sol" element={<PageTransition><SoilAnalysisPage /></PageTransition>} />
+        <Route path="/analyse-sol-v2" element={<PageTransition><SoilAnalysisFlow /></PageTransition>} />
+        <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
+        <Route path="/meteo" element={<PageTransition><WeatherPage /></PageTransition>} />
+        <Route path="/chat" element={<PageTransition><AIChatPage /></PageTransition>} />
+        <Route path="/carte" element={<PageTransition><InteractiveMapPage /></PageTransition>} />
+        {/* BLOC C (squelette savoirs endogènes) : pas encore de lien de menu, page
+            atteignable directement par URL pour test — à ajouter à la nav quand la
+            connexion Supabase sera confirmée stable. */}
+        <Route path="/savoirs-form" element={<PageTransition><SavoirsFormPage /></PageTransition>} />
+        {/* "/calculateur" retiré du routing : DensityCalculatorPage.tsx utilise une
+            formule de semis et un référentiel de cultures différents de
+            backend/app/agents/semis_agent.py (voir commentaire en tête de ce fichier
+            agent) — afficherait un résultat divergent du vrai backend. Fichier
+            conservé sur disque, non supprimé ; à rebrancher sur POST /api/itk plus
+            tard si une UI dédiée est nécessaire. */}
+        {/* Renommé depuis "/admis" : ce composant (AdminDashboardPage.tsx) est en réalité une
+            page Academy/LMS (copie interne de AcademyPage.tsx, à ne pas confondre avec le
+            fichier orphelin pages/AcademyPage.tsx), pas un vrai tableau de bord admin — et
+            n'a aucun contrôle d'accès par rôle. Il n'était lié depuis aucun menu ; laissé
+            accessible en direct par URL pour l'instant, à trancher (vrai admin ? fusionner
+            avec AcademyPage.tsx ? supprimer ?) plus tard. */}
+        <Route path="/formations" element={user?.role === 'admin' ? <PageTransition><AdminDashboardPage /></PageTransition> : <Navigate to="/" />} />
+      </Routes>
+    </AnimatePresence>
   );
 };
 

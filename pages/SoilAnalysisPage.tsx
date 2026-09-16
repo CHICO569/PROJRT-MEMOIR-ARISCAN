@@ -12,6 +12,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { SoilResult } from '../types';
 import BackButton from '../components/BackButton';
+import SoilAnalysisFlow from './SoilAnalysisFlow';
 import { useAuth } from '../App';
 
 const { useNavigate } = ReactRouterDOM as any;
@@ -228,6 +229,7 @@ const ZoneCarousel = ({ images, mode }: { images: string[], mode: ToolMode }) =>
 // --- MAIN COMPONENT ---
 const SoilAnalysisPage: React.FC = () => {
   const navigate = useNavigate();
+  const [useNewFlow, setUseNewFlow] = useState(true);
   const { isDemoMode } = useAuth();
   const [step, setStep] = useState<AnalysisStep>('scale');
   const [scale, setScale] = useState<ScaleType>('small');
@@ -239,6 +241,7 @@ const SoilAnalysisPage: React.FC = () => {
   const [capturedImages, setCapturedImages] = useState<string[]>([]);
   const [showCamera, setShowCamera] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedToCloud, setSavedToCloud] = useState(false);
   
   // TEACHABLE MACHINE STATE
   const [tmModel, setTmModel] = useState<tmImage.CustomMobileNet | null>(null);
@@ -288,6 +291,10 @@ const SoilAnalysisPage: React.FC = () => {
         } 
       });
       streamRef.current = stream;
+      // Attacher immédiatement le flux à la vidéo si disponible (évite un flash vide)
+      if (videoRef.current) {
+        try { videoRef.current.srcObject = stream; } catch (e) { /* silent */ }
+      }
       setShowCamera(true);
     } catch (err) {
       console.error(err);
@@ -416,35 +423,82 @@ const SoilAnalysisPage: React.FC = () => {
             { n: manualValues.n+" mg/kg", p: manualValues.p+" mg/kg", k: manualValues.k+" mg/kg" } : 
             soilData.npkLevels,
         generalAdvice: soilData.generalAdvice,
+        recommendation: soilData.generalAdvice,
         recommendations: soilData.recommendations
       };
 
       // ==========================================
-      // AJOUT ICI : SAUVEGARDE SUPABASE
       // ==========================================
+      // SAUVEGARDE SUPABASE + UPLOAD STORAGE (avec fallback)
+      // ==========================================
+      const base64ToBlob = (b64Data: string, contentType = 'image/jpeg') => {
+        const byteCharacters = atob(b64Data);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        return new Blob([byteArray], { type: contentType });
+      };
+
       const saveToSupabase = async () => {
         try {
-          console.log("💾 Tentative de sauvegarde vers Agriscan Cloud...");
-          const { error } = await supabase.from('analyses').insert({
+          console.log('💾 Tentative de sauvegarde vers Agriscan Cloud...');
+          setSavedToCloud(false);
+
+          const imageUrls: string[] = [];
+
+          // Tentative d'upload des images dans le bucket 'analyses-images'
+          if (capturedImages && capturedImages.length > 0) {
+            for (let i = 0; i < capturedImages.length; i++) {
+              try {
+                const blob = base64ToBlob(capturedImages[i]);
+                const filename = `analyses/${Date.now()}_${Math.random().toString(36).slice(2,9)}.jpg`;
+
+                const { data: uploadData, error: uploadError } = await supabase.storage.from('analyses-images').upload(filename, blob, { contentType: 'image/jpeg' });
+                if (uploadError) {
+                  console.warn('⚠️ Upload image échoué:', uploadError.message || uploadError);
+                  continue;
+                }
+
+                // Récupération de l'URL publique (si le bucket est public)
+                const { data: publicUrlData } = supabase.storage.from('analyses-images').getPublicUrl(uploadData?.path || filename);
+                const publicURL = publicUrlData?.publicUrl;
+                if (publicURL) imageUrls.push(publicURL);
+              } catch (e) {
+                console.warn('⚠️ Erreur upload image:', e);
+              }
+            }
+          }
+
+          const insertPayload: any = {
             region: finalResult.region,
             soil_type: finalResult.soilType,
             ph: finalResult.ph.toString(),
             nitrogen: finalResult.npkLevels.n,
             phosphorus: finalResult.npkLevels.p,
             potassium: finalResult.npkLevels.k,
-            confidence: finalResult.confidence
-          });
+            confidence: finalResult.confidence,
+            images: imageUrls.length ? imageUrls : null,
+            raw_images_base64: imageUrls.length ? null : JSON.stringify(capturedImages || [])
+          };
 
-          if (error) {
-            console.error("❌ Erreur Supabase:", error.message);
+          const { data: insertData, error: insertError } = await supabase.from('analyses').insert(insertPayload);
+          if (insertError) {
+            console.error('❌ Erreur insertion Supabase:', insertError.message || insertError);
+            setError('Erreur sauvegarde: ' + (insertError.message || 'insert failed'));
+            setSavedToCloud(false);
           } else {
-            console.log("✅ Données sécurisées dans le Cloud !");
+            console.log('✅ Données sécurisées dans le Cloud !', insertData);
+            setSavedToCloud(true);
           }
         } catch (err) {
-          console.error("Erreur réseau sauvegarde:", err);
+          console.error('Erreur réseau sauvegarde:', err);
+          setError('Erreur réseau lors de la sauvegarde.');
+          setSavedToCloud(false);
         }
       };
-      
+
       // On lance la sauvegarde (ne bloque pas l'UI)
       saveToSupabase();
       // ==========================================
@@ -467,7 +521,9 @@ const SoilAnalysisPage: React.FC = () => {
     }
   };
 
-  return (
+  return useNewFlow ? (
+    <SoilAnalysisFlow />
+  ) : (
     <div className="max-w-[1440px] mx-auto px-6 py-20 min-h-screen bg-[#FDFCF8]">
       <canvas ref={canvasRef} className="hidden" />
       <BackButton onClick={() => {
@@ -673,6 +729,15 @@ const SoilAnalysisPage: React.FC = () => {
       {result && step === 'results' && (
         <MotionDiv initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="space-y-12 pb-32">
           
+          {savedToCloud && (
+            <div className="max-w-4xl mx-auto">
+              <div className="bg-green-50 border border-green-200 text-green-800 p-4 rounded-xl flex items-center gap-3">
+                <CheckCircle2 className="w-6 h-6" />
+                <span className="font-black uppercase text-sm">Données sauvegardées</span>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <ZoneCarousel images={capturedImages} mode={tool} />
             

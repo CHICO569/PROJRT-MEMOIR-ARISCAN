@@ -6,6 +6,8 @@ from app.agents.fertilisation_agent import calculer_fertilisation
 from app.agents.irrigation_agent import OpenMeteoError, calculer_besoin_irrigation
 from app.agents.semis_agent import calculer_semis
 from app.agents.validation_agent import valider_itk
+from app.database import obtenir_session
+from app.models import ITK
 from app.schemas import ITKRequest
 
 router = APIRouter(prefix="/api/itk", tags=["itk"])
@@ -17,7 +19,8 @@ async def post_itk(payload: ITKRequest) -> dict:
     l'ordre : Culture -> Fertilisation -> Irrigation -> Semis -> Validation. Le
     diagnostic fusionné (texture, pH, confiance) est fourni en entrée par l'appelant
     — cet endpoint ne recalcule pas la fusion (voir POST /api/diagnostic/fusion pour
-    ça). Ne touche à aucune base de données."""
+    ça). Ne touche à la base de données que si `zone_id` ET `diagnostic_id` sont
+    fournis (persistance dans `itk`) — omis, aucune écriture."""
 
     classement_cultures = recommander_cultures(
         texture_finale=payload.texture_finale,
@@ -79,6 +82,26 @@ async def post_itk(payload: ITKRequest) -> dict:
         {"agent": "validation", "confiance": None, "detail": validation["statut"]},
     ]
 
+    itk_id = None
+    if payload.zone_id is not None and payload.diagnostic_id is not None:
+        itk_row = ITK(
+            zone_id=payload.zone_id,
+            diagnostic_id=payload.diagnostic_id,
+            culture_recommandee=code_culture,
+            fertilisation_json=fertilisation,
+            irrigation_json=irrigation,
+            densite_semis_json=semis,
+            # Choix pragmatique : pas un seul "niveau_confiance" agrégé calculé par un
+            # agent dédié pour l'ITK complet — on reprend celui du diagnostic fusionné
+            # fourni par l'appelant, le facteur limitant le plus en amont de la chaîne.
+            niveau_confiance=payload.niveau_confiance_diagnostic,
+        )
+        async with obtenir_session() as db:
+            db.add(itk_row)
+            await db.commit()
+            await db.refresh(itk_row)
+            itk_id = itk_row.id
+
     return {
         "diagnostic_utilise": {
             "texture_finale": payload.texture_finale,
@@ -93,4 +116,5 @@ async def post_itk(payload: ITKRequest) -> dict:
         "validation": validation,
         "tracabilite": tracabilite,
         "erreurs": erreurs,
+        "itk_id": itk_id,
     }

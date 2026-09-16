@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.config import settings
 from app.database import DatabaseIndisponibleError
@@ -19,9 +19,18 @@ app.add_middleware(
 
 
 # La connexion Supabase n'est pas encore confirmée stable (nouveau compte en cours
-# de configuration) — ces deux handlers transforment une DB absente/injoignable en
+# de configuration) — ces handlers transforment une DB absente/injoignable en
 # réponse HTTP claire ("DB non connectée") plutôt qu'un 500 générique avec traceback,
 # pour qu'on sache immédiatement d'où vient un échec une fois la DB réglée.
+#
+# IMPORTANT — distinction corrigée après un vrai test contre Supabase : une
+# IntegrityError (contrainte violée, ex. clé étrangère absente) prouve au contraire
+# que la DB EST connectée — la requête a été exécutée et rejetée par Postgres. La
+# confondre avec "DB non connectée" (comme une première version de ce fichier le
+# faisait via un handler SQLAlchemyError trop large) est trompeur : on répondait
+# "DB non connectée" alors que le vrai problème était une donnée invalide envoyée par
+# l'appelant. Seule OperationalError (échec de connexion/timeout au niveau SQLAlchemy)
+# doit être traitée comme "DB non connectée".
 @app.exception_handler(DatabaseIndisponibleError)
 async def db_non_configuree_handler(request: Request, exc: DatabaseIndisponibleError) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": f"DB non connectée : {exc}"})
@@ -34,15 +43,19 @@ async def _db_injoignable_handler(request: Request, exc: Exception) -> JSONRespo
     )
 
 
-# Deux familles d'erreurs distinctes observées en pratique pour une DB injoignable :
-# - SQLAlchemyError : erreurs remontées par SQLAlchemy une fois une connexion établie
-#   (requête invalide, timeout de statement, etc.).
-# - OSError (dont socket.gaierror, ConnectionRefusedError) : échec au niveau de la
-#   résolution DNS / connexion réseau elle-même, levé par asyncpg/asyncio AVANT que
-#   SQLAlchemy n'ait l'occasion de l'envelopper — cas réel rencontré en testant avec
-#   un hôte Supabase invalide, à ne pas laisser remonter en 500 générique.
-app.add_exception_handler(SQLAlchemyError, _db_injoignable_handler)
+# OSError (dont socket.gaierror, ConnectionRefusedError) : échec au niveau de la
+# résolution DNS / connexion réseau elle-même, levé par asyncpg/asyncio AVANT que
+# SQLAlchemy n'ait l'occasion de l'envelopper — cas réel rencontré en testant avec
+# un hôte Supabase invalide (connexion directe IPv6-only depuis un réseau IPv4).
+app.add_exception_handler(OperationalError, _db_injoignable_handler)
 app.add_exception_handler(OSError, _db_injoignable_handler)
+
+
+@app.exception_handler(IntegrityError)
+async def contrainte_violee_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+    """Contrainte Postgres violée (clé étrangère, unicité, check...) — la DB est bien
+    connectée, c'est la donnée envoyée qui est invalide. 409, pas 503."""
+    return JSONResponse(status_code=409, content={"detail": f"Contrainte de base de données violée : {exc.orig}"})
 
 app.include_router(parcelles.router)
 app.include_router(savoirs.router)

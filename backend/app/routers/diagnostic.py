@@ -5,6 +5,8 @@ from app.agents.drone_ia_agent import classifier_vegetation_indicatrice
 from app.agents.fusion_agent import fusionner_diagnostics
 from app.agents.pedologique_agent import PedologiqueError, evaluer_test_pedologique
 from app.agents.soilgrids_agent import SoilGridsError, query_soilgrids
+from app.database import obtenir_session
+from app.models import Diagnostic
 from app.schemas import CapteurMesuresInput, FusionDiagnosticRequest
 
 router = APIRouter(prefix="/api/diagnostic", tags=["diagnostic"])
@@ -26,7 +28,8 @@ async def get_soilgrids_diagnostic(
 @router.post("/fusion")
 async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
     """Appelle l'Agent SoilGrids (coordonnées) et l'Agent Pédologique (test manuel),
-    puis les fait arbitrer par l'Agent de fusion. Ne touche à aucune base de données.
+    puis les fait arbitrer par l'Agent de fusion. Ne touche à la base de données que
+    si `zone_id` est fourni (persistance dans `diagnostics`) — omis, aucune écriture.
 
     Dégrade proprement si SoilGrids est indisponible (timeout/erreur réseau) : la
     fusion se poursuit avec les sources restantes plutôt que d'échouer entièrement —
@@ -64,6 +67,41 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
         "capteur": capteur_result,
     })
 
+    diagnostic_id = None
+    if payload.zone_id is not None:
+        soilgrids_texture = (soilgrids_result or {}).get("texture", {})
+        npk = (capteur_result or {}).get("npk_indicatif", {})
+        # NOTE — limite de schéma : diagnostics.azote/phosphore/potassium sont des
+        # colonnes numériques simples, sans place pour le flag "indicatif_non_valide"
+        # porté par l'Agent Capteur (capteur_agent.py). On persiste la valeur brute
+        # ici ; le flag de prudence n'est donc PAS conservé en base pour l'instant —
+        # à corriger (colonne booléenne dédiée ?) si l'ITK relit ces valeurs stockées
+        # plus tard pour recalculer une fertilisation quantitative.
+        diagnostic = Diagnostic(
+            zone_id=payload.zone_id,
+            texture_argile=soilgrids_texture.get("argile_pct"),
+            texture_sable=soilgrids_texture.get("sable_pct"),
+            texture_limon=soilgrids_texture.get("limon_pct"),
+            ph=(capteur_result or {}).get("mesures", {}).get("ph") or (soilgrids_result or {}).get("ph"),
+            azote=npk.get("azote_mg_kg", {}).get("valeur"),
+            phosphore=npk.get("phosphore_mg_kg", {}).get("valeur"),
+            potassium=npk.get("potassium_mg_kg", {}).get("valeur"),
+            conductivite_electrique=(capteur_result or {}).get("mesures", {}).get("conductivite_electrique_ms_cm"),
+            sources_json={
+                "drone_ia": drone_ia_result,
+                "soilgrids": soilgrids_result,
+                "pedologique": pedologique_result,
+                "capteur": capteur_result,
+                "fusion": fusion_result,
+            },
+            niveau_confiance=fusion_result["niveau_confiance_final"],
+        )
+        async with obtenir_session() as db:
+            db.add(diagnostic)
+            await db.commit()
+            await db.refresh(diagnostic)
+            diagnostic_id = diagnostic.id
+
     return {
         "drone_ia": drone_ia_result,
         "soilgrids": soilgrids_result,
@@ -71,6 +109,7 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
         "capteur": capteur_result,
         "fusion": fusion_result,
         "erreurs": erreurs,
+        "diagnostic_id": diagnostic_id,
     }
 
 

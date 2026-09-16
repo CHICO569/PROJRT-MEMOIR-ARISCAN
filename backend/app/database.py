@@ -52,3 +52,12 @@ def _get_session_factory() -> async_sessionmaker[AsyncSession]:
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with _get_session_factory()() as session:
         yield session
+
+
+def obtenir_session() -> AsyncSession:
+    """Session à la demande, hors du système Depends de FastAPI — pour les routes où
+    la persistance est OPTIONNELLE selon les champs reçus (ex. POST /api/diagnostic/fusion
+    et POST /api/itk : ne touchent la DB que si un zone_id est fourni). `Depends(get_db)`
+    forcerait une dépendance DB systématique même quand l'appelant ne veut pas persister.
+    Usage : `async with obtenir_session() as db: ...`."""
+    return _get_session_factory()()

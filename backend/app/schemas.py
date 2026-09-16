@@ -87,6 +87,10 @@ class FusionDiagnosticRequest(BaseModel):
     # le tirage aléatoire pour des tests reproductibles.
     simuler_drone_ia: bool = False
     drone_ia_graine: int | None = None
+    # Optionnel : si fourni, le résultat est persisté dans la table `diagnostics`
+    # (colonne zone_id, clé étrangère vers zones_homogenes). Omis -> comportement
+    # inchangé, aucune écriture DB (voir database.obtenir_session).
+    zone_id: uuid.UUID | None = None
 
 
 class SavoirEndogeneCreate(BaseModel):
@@ -133,3 +137,9 @@ class ITKRequest(BaseModel):
     npk_disponible: dict | None = None
     efficience_irrigation: float = 0.9
     culture: str | None = None
+    # Optionnels : si les deux sont fournis, le résultat est persisté dans la table
+    # `itk` (zone_id + diagnostic_id, toutes deux NOT NULL dans le schéma — voir
+    # supabase/schema.sql). diagnostic_id est typiquement l'id retourné par un appel
+    # préalable à POST /api/diagnostic/fusion avec le même zone_id.
+    zone_id: uuid.UUID | None = None
+    diagnostic_id: uuid.UUID | None = None

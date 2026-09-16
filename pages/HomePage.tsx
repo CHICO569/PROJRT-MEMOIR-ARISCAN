@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { 
   CloudSun, Microscope, Bot, BookOpen, Mic, ArrowUpRight,
   Scan, Sparkles, TrendingUp, Play, Sun, Info, Key, Settings,
-  Zap, ChevronRight, LayoutGrid, Shield, Lightbulb, Calculator,
+  ChevronRight, LayoutGrid, Shield, Lightbulb,
   MessageSquare, BookMarked, BrainCircuit, Globe
 } from 'lucide-react';
 import VoiceAssistant from '../components/VoiceAssistant';
@@ -138,24 +138,6 @@ export default function HomePage() {
             <div className="mt-12">
                <h4 className="text-3xl font-black uppercase tracking-tighter text-[#1B4332] mb-1">Marché</h4>
                <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">Vente & Troc</p>
-            </div>
-          </Link>
-
-          {/* 5. CALCUL DENSITÉ (1x1) */}
-          <Link 
-            to="/calculateur"
-            className="md:col-span-1 bg-[#1B4332] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group hover:brightness-125 transition-all text-white border border-white/5 shadow-xl relative overflow-hidden"
-          >
-            <div className="absolute -right-4 -bottom-4 opacity-10">
-              <Calculator className="w-24 h-24" />
-            </div>
-            <div className="flex justify-between items-start">
-               <Calculator className="w-10 h-10 text-[#D4A373] group-hover:scale-110 transition-transform" />
-               <Zap className="w-4 h-4 text-[#D4A373] animate-pulse" />
-            </div>
-            <div className="mt-12 relative z-10">
-               <h4 className="text-3xl font-black uppercase tracking-tighter leading-none mb-1">Densité</h4>
-               <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A373]/60">Calcul Semis</p>
             </div>
           </Link>
 

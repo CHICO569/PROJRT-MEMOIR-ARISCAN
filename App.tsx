@@ -25,7 +25,6 @@ import AIChatPage from './pages/AIChatPage';
 import AcademyPage from './pages/AcademyPage';
 import KnowledgePage from './pages/KnowledgePage';
 import InteractiveMapPage from './pages/InteractiveMapPage';
-import DensityCalculatorPage from './pages/DensityCalculatorPage';
 import AttendancePage from './pages/AttendancePage';
 
 const { HashRouter, Routes, Route, Link, useLocation, Navigate } = ReactRouterDOM as any;
@@ -277,7 +276,12 @@ const App: React.FC = () => {
               <Route path="/chat" element={user ? <AIChatPage /> : <Navigate to="/auth" />} />
               <Route path="/carte" element={user ? <InteractiveMapPage /> : <Navigate to="/auth" />} />
               <Route path="/attendance" element={user ? <AttendancePage /> : <Navigate to="/auth" />} />
-              <Route path="/calculateur" element={user ? <DensityCalculatorPage /> : <Navigate to="/auth" />} />
+              {/* "/calculateur" retire du routing : DensityCalculatorPage.tsx utilise une
+                  formule de semis et un referentiel de cultures differents de
+                  backend/app/agents/semis_agent.py (voir commentaire en tete de ce fichier
+                  agent) -- afficherait un resultat divergent du vrai backend. Fichier
+                  conserve sur disque, non supprime ; a rebrancher sur POST /api/itk plus
+                  tard si une UI dediee est necessaire. */}
 
               <Route path="/formations" element={user?.role === 'admin' ? <AdminDashboardPage /> : <Navigate to="/" />} />
             </Routes>

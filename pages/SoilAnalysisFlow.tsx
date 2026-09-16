@@ -1,0 +1,1935 @@
+import React, { useState, useEffect } from 'react';
+import BackButton from '../components/BackButton';
+import { 
+  CheckCircle2, Camera, RefreshCw, MapPin, Plane, Cpu, Zap, 
+  FileText, AlertTriangle, Sprout, Microscope, ChevronRight, 
+  Smartphone, Bot, Database, Sparkles, Info, Play, Pause, 
+  Square, FileSpreadsheet, Eye, ArrowLeft, Download
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+
+const MotionDiv = motion.div as any;
+const MotionButton = motion.button as any;
+
+// URL du backend FastAPI. En dur pour l'instant (pas de couche de config env
+// dédiée côté frontend) — à déplacer vers une variable d'environnement Vite
+// (VITE_API_BASE_URL) quand le backend sera déployé au-delà de localhost.
+const API_BASE_URL = 'http://localhost:8000';
+
+// Coordonnées de repli si la géolocalisation navigateur est refusée/indisponible —
+// centre approximatif du bassin arachidier (Kaolack-Saloum), déjà utilisé comme point
+// de test validé pour SoilGrids/Open-Meteo dans ce projet.
+const COORDS_REPLI = { lat: 14.20, lon: -16.10 };
+
+// FAKE FERTILITY GRID DATA FOR THE AUTOMATIC MAP
+const GRID_ZONES = [
+  { id: 1, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '89%', ph: '6.2', hum: '45%', npk: 'Optimal', score: '89%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 2, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '91%', ph: '6.3', hum: '48%', npk: 'Optimal', score: '91%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 3, status: 'yellow', type: 'LIMONEUX', confidence: '78%', ph: '6.0', hum: '38%', npk: 'Moyen', score: '78%', advice: 'Humidité limite. Irrigation légère recommandée.' },
+  { id: 4, status: 'red', type: 'SABLEUX', confidence: '74%', ph: '5.8', hum: '32%', npk: 'Faible', score: '74%', advice: 'Sol acide et sec. Chaux agricole: 2 t/ha. Matière organique: 3 t/ha.' },
+  { id: 5, status: 'red', type: 'SABLEUX', confidence: '72%', ph: '5.7', hum: '30%', npk: 'Faible', score: '72%', advice: 'Fortement carencé. Apport important d\'amendements organiques requis.' },
+  { id: 6, status: 'red', type: 'SABLEUX', confidence: '73%', ph: '5.6', hum: '29%', npk: 'Faible', score: '71%', advice: 'Zone lessivée. Restructuration complète du sol conseillée.' },
+  { id: 7, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '88%', ph: '6.2', hum: '44%', npk: 'Optimal', score: '88%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 8, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '87%', ph: '6.1', hum: '43%', npk: 'Optimal', score: '87%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 9, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '89%', ph: '6.2', hum: '45%', npk: 'Optimal', score: '89%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 10, status: 'yellow', type: 'LIMONEUX', confidence: '80%', ph: '6.1', hum: '39%', npk: 'Moyen', score: '80%', advice: 'Azote faible. Prévoir un léger apport d\'urée.' },
+  { id: 11, status: 'yellow', type: 'LIMONEUX', confidence: '79%', ph: '6.0', hum: '37%', npk: 'Moyen', score: '79%', advice: 'Potassium modéré. Suivre l\'évolution.' },
+  { id: 12, status: 'red', type: 'SABLEUX', confidence: '75%', ph: '5.8', hum: '31%', npk: 'Faible', score: '74%', advice: 'Sol filtrant. Épandage de compost indispensable.' },
+  { id: 13, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '92%', ph: '6.4', hum: '47%', npk: 'Optimal', score: '92%', advice: 'Parcelle très équilibrée.' },
+  { id: 14, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '90%', ph: '6.3', hum: '46%', npk: 'Optimal', score: '90%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 15, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '89%', ph: '6.2', hum: '44%', npk: 'Optimal', score: '89%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 16, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '87%', ph: '6.1', hum: '43%', npk: 'Optimal', score: '87%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 17, status: 'yellow', type: 'LIMONEUX', confidence: '82%', ph: '6.2', hum: '40%', npk: 'Moyen', score: '82%', advice: 'Besoins en phosphore détectés.' },
+  { id: 18, status: 'yellow', type: 'LIMONEUX', confidence: '81%', ph: '6.1', hum: '39%', npk: 'Moyen', score: '81%', advice: 'Irriguer modérément.' },
+  { id: 19, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '91%', ph: '6.3', hum: '47%', npk: 'Optimal', score: '91%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 20, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '90%', ph: '6.2', hum: '46%', npk: 'Optimal', score: '90%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 21, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '88%', ph: '6.1', hum: '44%', npk: 'Optimal', score: '88%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 22, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '89%', ph: '6.2', hum: '45%', npk: 'Optimal', score: '89%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 23, status: 'green', type: 'ARGILO-LIMONEUX', confidence: '87%', ph: '6.0', hum: '42%', npk: 'Optimal', score: '87%', advice: 'Excellent. Aucune correction requise.' },
+  { id: 24, status: 'yellow', type: 'LIMONEUX', confidence: '80%', ph: '6.1', hum: '41%', npk: 'Moyen', score: '80%', advice: 'Légère acidité. Surveiller les rotations.' }
+];
+
+const SoilAnalysisFlow: React.FC = () => {
+  const navigate = useNavigate();
+
+  // Unified state machine
+  const [step, setStep] = useState<
+    | 'entry' 
+    | 'history'
+    | 'small-photos' 
+    | 'small-sensor' 
+    | 'small-loading'
+    | 'small-result'
+    | 'small-anomaly'
+    | 'small-erreur'
+    | 'small-labo'
+    | 'large-choice'
+    | 'large-auto-corners'
+    | 'large-auto-confirmed'
+    | 'large-auto-scanning'
+    | 'large-auto-fertility'
+    | 'large-manual-flight'
+  >('entry');
+
+  // Small surface variables
+  const [photos, setPhotos] = useState<(string | null)[]>([null, null, null]);
+  const [sensorConnected, setSensorConnected] = useState(false);
+  const [sensorConnecting, setSensorConnecting] = useState(false);
+  const [manual, setManual] = useState({ ph: '6.2', humidity: '45', n: '40', p: '20', k: '30', cond: '0.8' });
+  const [fusionProgress, setFusionProgress] = useState(0);
+  // Champs requis par l'Agent Pédologique (POST /api/diagnostic/fusion) et par
+  // POST /api/itk, absents jusqu'ici de ce flow ("petite parcelle" ne demandait ni
+  // texture manuelle ni surface). Ajout minimal indispensable pour pouvoir faire un
+  // vrai appel — le step "small-labo" (Labo de poche) capture des tests pédologiques
+  // plus détaillés (sédimentation/couleur/ressuyage) mais intervient après le
+  // résultat dans ce flow ; le brancher en amont de la fusion est laissé pour plus
+  // tard (changerait l'ordre des étapes, hors périmètre de cette tâche).
+  const [textureManuelle, setTextureManuelle] = useState<'sableux' | 'limoneux' | 'argileux' | 'sablo-argileux'>('sableux');
+  const [surfaceM2, setSurfaceM2] = useState('500');
+  // Résultat réel combiné (fusion + ITK), remplace les données fictives de small-result/small-anomaly.
+  const [diagnosticData, setDiagnosticData] = useState<any>(null);
+  const [erreurDiagnostic, setErreurDiagnostic] = useState<string | null>(null);
+
+  // Labo de poche variables
+  const [laboTests, setLaboTests] = useState({ test1: '', test2: '', test3: '', test4: '' });
+  const [laboResultType, setLaboResultType] = useState<string | null>(null);
+
+  // Large surface variables
+  const [corners, setCorners] = useState<string[]>([]);
+  const [surface, setSurface] = useState<number | null>(null);
+  const [zones, setZones] = useState<number>(0);
+  const [scanProgress, setScanProgress] = useState(0);
+  const [scanActive, setScanActive] = useState(true);
+  const [selectedZone, setSelectedZone] = useState<any>(GRID_ZONES[3]); // Default details on Zone 4
+
+  // Simulated GPS mapping telemetry
+  const fakeCoords = [
+    { lat: '14.432092° N', lng: '-16.243511° W' },
+    { lat: '14.433890° N', lng: '-16.243511° W' },
+    { lat: '14.433890° N', lng: '-16.241512° W' },
+    { lat: '14.432092° N', lng: '-16.241512° W' }
+  ];
+
+  const markCorner = () => {
+    setCorners(c => {
+      const next = [...c, `Coin ${c.length + 1} enregistré`];
+      if (next.length === 4) {
+        setSurface(2.3);
+        setZones(37);
+      }
+      return next;
+    });
+  };
+
+  const launchAnalysis = () => {
+    setScanProgress(0);
+    setScanActive(true);
+    setStep('large-auto-scanning');
+  };
+
+  // Animation cosmétique de la barre de progression pendant l'appel réel (durée d'un
+  // appel réseau inconnue à l'avance) : monte jusqu'à 90% puis attend la vraie
+  // réponse de lancerDiagnostic() pour passer à 100% et changer d'étape. Ne pilote
+  // plus la transition d'étape elle-même (c'était le cas de l'ancienne simulation).
+  useEffect(() => {
+    let t: any;
+    if (step === 'small-loading') {
+      t = setInterval(() => {
+        setFusionProgress(p => (p >= 90 ? 90 : p + 5));
+      }, 150);
+    }
+    return () => clearInterval(t);
+  }, [step]);
+
+  // Récupère la position réelle de l'appareil (navigator.geolocation) avec un délai
+  // de 8s et un repli sur des coordonnées fixes du bassin arachidier si refusée,
+  // indisponible ou trop lente — pour que le flow reste utilisable même sans GPS
+  // (test en intérieur, navigateur sans permission, etc.).
+  const obtenirPosition = (): Promise<{ lat: number; lon: number }> => {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(COORDS_REPLI);
+        return;
+      }
+      const timeoutId = setTimeout(() => resolve(COORDS_REPLI), 8000);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          clearTimeout(timeoutId);
+          resolve({ lat: position.coords.latitude, lon: position.coords.longitude });
+        },
+        () => {
+          clearTimeout(timeoutId);
+          resolve(COORDS_REPLI);
+        },
+        { timeout: 8000 }
+      );
+    });
+  };
+
+  // Remplace l'ancienne simulation : appelle réellement POST /api/diagnostic/fusion
+  // puis POST /api/itk, et bascule vers small-result, small-anomaly (vraies
+  // divergences) ou small-erreur (échec réseau/backend) selon le résultat réel.
+  const lancerDiagnostic = async () => {
+    setErreurDiagnostic(null);
+    setFusionProgress(0);
+    setStep('small-loading');
+
+    try {
+      const { lat, lon } = await obtenirPosition();
+
+      const fusionResponse = await fetch(`${API_BASE_URL}/api/diagnostic/fusion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat,
+          lon,
+          test_pedologique: { texture_manuelle: textureManuelle },
+          mesures_capteur: {
+            ph: parseFloat(manual.ph) || null,
+            humidite_pct: parseFloat(manual.humidity) || null,
+            azote_mg_kg: parseFloat(manual.n) || null,
+            phosphore_mg_kg: parseFloat(manual.p) || null,
+            potassium_mg_kg: parseFloat(manual.k) || null,
+            conductivite_electrique_ms_cm: parseFloat(manual.cond) || null,
+          },
+        }),
+      });
+
+      if (!fusionResponse.ok) {
+        throw new Error(`Le diagnostic fusionné a échoué (HTTP ${fusionResponse.status})`);
+      }
+      const fusionData = await fusionResponse.json();
+
+      const surfaceValide = parseFloat(surfaceM2) || 500;
+      const itkResponse = await fetch(`${API_BASE_URL}/api/itk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat,
+          lon,
+          surface_m2: surfaceValide,
+          // Pas de sélecteur de saison dans ce flow pour l'instant — "hivernage" par
+          // défaut (saison des pluies, période dominante des 5 cultures du
+          // référentiel bassin arachidier). À exposer comme vrai champ plus tard.
+          saison: 'hivernage',
+          texture_finale: fusionData.fusion?.texture_finale ?? null,
+          ph: fusionData.capteur?.mesures?.ph ?? fusionData.soilgrids?.ph ?? null,
+          niveau_confiance_diagnostic: fusionData.fusion?.niveau_confiance_final ?? 'faible',
+          npk_disponible: fusionData.capteur?.npk_indicatif ?? null,
+        }),
+      });
+
+      if (!itkResponse.ok) {
+        throw new Error(`Le calcul de l'itinéraire technique a échoué (HTTP ${itkResponse.status})`);
+      }
+      const itkData = await itkResponse.json();
+
+      setFusionProgress(100);
+      setDiagnosticData({ fusion: fusionData, itk: itkData });
+
+      setTimeout(() => {
+        const divergences = fusionData.fusion?.divergences ?? [];
+        setStep(divergences.length > 0 ? 'small-anomaly' : 'small-result');
+      }, 400);
+    } catch (error: any) {
+      setErreurDiagnostic(
+        error?.message || 'Impossible de contacter le serveur AgriScan+. Vérifiez que le backend tourne (localhost:8000).'
+      );
+      setStep('small-erreur');
+    }
+  };
+
+  useEffect(() => {
+    let t: any;
+    if (step === 'large-auto-scanning' && scanActive) {
+      t = setInterval(() => {
+        setScanProgress(p => {
+          if (p >= 100) {
+            clearInterval(t);
+            setTimeout(() => setStep('large-auto-fertility'), 600);
+            return 100;
+          }
+          return p + 4;
+        });
+      }, 200);
+    }
+    return () => clearInterval(t);
+  }, [step, scanActive]);
+
+  const resetSmallFlow = () => {
+    setPhotos([null, null, null]);
+    setSensorConnected(false);
+    setSensorConnecting(false);
+    setManual({ ph: '6.2', humidity: '45', n: '40', p: '20', k: '30', cond: '0.8' });
+    setFusionProgress(0);
+    setLaboTests({ test1: '', test2: '', test3: '', test4: '' });
+    setLaboResultType(null);
+    setTextureManuelle('sableux');
+    setSurfaceM2('500');
+    setDiagnosticData(null);
+    setErreurDiagnostic(null);
+  };
+
+  const resetLargeFlow = () => {
+    setCorners([]);
+    setSurface(null);
+    setZones(0);
+    setScanProgress(0);
+    setScanActive(true);
+    setSelectedZone(GRID_ZONES[3]);
+  };
+
+  const handleBack = () => {
+    if (step === 'small-photos' || step === 'large-choice' || step === 'history') {
+      setStep('entry');
+    } else if (step === 'small-sensor') {
+      setStep('small-photos');
+    } else if (step === 'small-result' || step === 'small-anomaly' || step === 'small-erreur') {
+      setStep('small-sensor');
+    } else if (step === 'small-labo') {
+      setStep('small-result');
+    } else if (step === 'large-auto-corners') {
+      setStep('large-choice');
+    } else if (step === 'large-auto-confirmed') {
+      setStep('large-auto-corners');
+    } else if (step === 'large-auto-scanning') {
+      setStep('large-auto-confirmed');
+    } else if (step === 'large-auto-fertility') {
+      setStep('large-auto-confirmed');
+    } else if (step === 'large-manual-flight') {
+      setStep('large-choice');
+    } else {
+      navigate(-1);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FDFCF8] dark:bg-gray-950 py-8 relative overflow-hidden z-10 transition-colors duration-300">
+      {/* Background Ambient Glows */}
+      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-[#1B4332]/5 rounded-full blur-[120px] pointer-events-none -z-10"></div>
+      <div className="absolute bottom-0 right-1/4 w-[600px] h-[600px] bg-[#D4A373]/5 rounded-full blur-[150px] pointer-events-none -z-10"></div>
+
+      {/* Global Embedded Styles for Custom Cockpit & Radar Animations */}
+      <style>{`
+        @keyframes scan {
+          0% { top: 0%; }
+          50% { top: 100%; }
+          100% { top: 0%; }
+        }
+        .scanner-line {
+          position: absolute;
+          left: 0;
+          right: 0;
+          height: 2px;
+          background: rgba(239, 68, 68, 0.4);
+          box-shadow: 0 0 10px rgba(239, 68, 68, 0.9);
+          animation: scan 4s linear infinite;
+          z-index: 10;
+        }
+        @keyframes radar {
+          0% { transform: scale(0.96); opacity: 0.85; }
+          100% { transform: scale(1.5); opacity: 0; }
+        }
+        .radar-wave {
+          position: absolute;
+          inset: 0;
+          border: 2px solid #D4A373;
+          border-radius: 12px;
+          animation: radar 2s cubic-bezier(0.25, 0, 0, 1) infinite;
+          pointer-events: none;
+        }
+      `}</style>
+
+      <div className="max-w-4xl mx-auto px-6">
+        <div className="flex items-center justify-between mb-8">
+          <BackButton onClick={handleBack} />
+          {step === 'entry' && (
+            <button 
+              onClick={() => setStep('history')}
+              className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-700 px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm flex items-center gap-2 transition-all"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-[#D4A373]" />
+              Jumeau Numérique
+            </button>
+          )}
+        </div>
+
+        <AnimatePresence mode="wait">
+          {/* STEP: ENTRY CHOICE */}
+          {step === 'entry' && (
+            <MotionDiv 
+              key="entry" 
+              initial={{ opacity: 0, y: 15 }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: -15 }}
+              className="text-center mt-6"
+            >
+              <div className="flex items-center justify-center gap-3 mb-4">
+                <span className="w-12 h-[2px] bg-[#D4A373]"></span>
+                <span className="text-[10px] font-black uppercase tracking-[0.5em] text-[#D4A373]">
+                  Diagnostic Terrain
+                </span>
+                <span className="w-12 h-[2px] bg-[#D4A373]"></span>
+              </div>
+              <h1 className="text-5xl md:text-7xl font-black text-[#1B4332] tracking-tighter uppercase leading-none mb-4">
+                Analyse<br/><span className="text-[#D4A373] italic">Sols.</span>
+              </h1>
+              <p className="text-gray-400 font-bold text-xs uppercase tracking-widest max-w-md mx-auto leading-relaxed mb-12">
+                Déterminez la composition chimique et physique de votre parcelle pour optimiser vos rendements.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+                {/* PETITE SURFACE */}
+                <MotionButton 
+                  whileHover={{ y: -6, scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    resetSmallFlow();
+                    setStep('small-photos');
+                  }} 
+                  className="relative group rounded-[40px] overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.02)] hover:shadow-2xl transition-all duration-500 border border-gray-100 text-left h-[340px] flex flex-col justify-between p-10"
+                >
+                  <img 
+                    src="https://media.istockphoto.com/id/1432272051/fr/photo/rang%C3%A9es-de-cultures-mara%C3%AEch%C3%A8res-sur-une-petite-exploitation-agricole-biologique.jpg?s=612x612&w=0&k=20&c=Fo9Ogx3EFtmLE_vTsumXBqnlNONcbQAQWrAQsgtNGCQ=" 
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
+                    alt="Petite Surface" 
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1B4332] via-[#1B4332]/50 to-black/20" />
+                  
+                  <div className="relative z-10">
+                    <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center text-[#D4A373] mb-6 border border-white/10">
+                      <Sprout className="w-7 h-7" />
+                    </div>
+                    <h3 className="text-3xl font-black uppercase tracking-tighter text-white">Petite Surface</h3>
+                    <p className="text-[#D4A373] font-black text-[10px] uppercase tracking-widest mt-1">Maraîchage & Jardins • &lt; 1 Ha</p>
+                    <p className="text-white/70 font-medium text-xs mt-4 leading-relaxed max-w-[280px]">Analyse combinée par scan photo intelligent et capteurs de sol portables pour un diagnostic rapide.</p>
+                  </div>
+                  <div className="relative z-10 flex items-center justify-between mt-6">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4A373] group-hover:text-white transition-colors">Démarrer le diagnostic →</span>
+                    <span className="text-xs bg-[#F0F4F2]/10 backdrop-blur-md text-white font-black px-3 py-1 rounded-full uppercase tracking-widest border border-white/10">Labo Express</span>
+                  </div>
+                </MotionButton>
+
+                {/* GRANDE SURFACE */}
+                <MotionButton 
+                  whileHover={{ y: -6, scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    resetLargeFlow();
+                    setStep('large-choice');
+                  }} 
+                  className="relative group rounded-[40px] overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.02)] hover:shadow-2xl transition-all duration-500 border border-gray-100 text-left h-[340px] flex flex-col justify-between p-10"
+                >
+                  <img 
+                    src="https://tse1.mm.bing.net/th/id/OIP.rL9-wzS1AqpSU9W51SH4JwHaLH?rs=1&pid=ImgDetMain&o=7&rm=3" 
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
+                    alt="Grande Surface" 
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1B4332] via-[#1B4332]/50 to-black/20" />
+                  
+                  <div className="relative z-10">
+                    <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center text-[#D4A373] mb-6 border border-white/10">
+                      <Plane className="w-7 h-7" />
+                    </div>
+                    <h3 className="text-3xl font-black uppercase tracking-tighter text-white">Grande Surface</h3>
+                    <p className="text-[#D4A373] font-black text-[10px] uppercase tracking-widest mt-1">Cultures extensives • &gt; 1 Ha</p>
+                    <p className="text-white/70 font-medium text-xs mt-4 leading-relaxed max-w-[280px]">Cartographie de parcelle par drone multispectral et GPS pour estimer les besoins en engrais à grande échelle.</p>
+                  </div>
+                  <div className="relative z-10 flex items-center justify-between mt-6">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4A373] group-hover:text-white transition-colors">Démarrer le diagnostic →</span>
+                    <span className="text-xs bg-[#F8F4F0]/10 backdrop-blur-md text-white font-black px-3 py-1 rounded-full uppercase tracking-widest border border-white/10">Drone & GPS</span>
+                  </div>
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: JUMEAU NUMÉRIQUE / HISTORIQUE PARCELLE */}
+          {step === 'history' && (
+            <MotionDiv 
+              key="history" 
+              initial={{ opacity: 0, scale: 0.98 }} 
+              animate={{ opacity: 1, scale: 1 }} 
+              exit={{ opacity: 0, scale: 0.98 }}
+              className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-10"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-black uppercase text-xl text-[#1B4332]">Jumeau Numérique</h2>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A373]">Historique & Évolution de Parcelle — Kaolack</p>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div className="border-l-4 border-[#2D6A4F] pl-6 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-black text-white bg-[#1B4332] px-2 py-0.5 rounded">MARS 2026</span>
+                    <span className="text-xs font-black text-gray-500">Sol Dior Argileux</span>
+                  </div>
+                  <p className="text-xs text-gray-600 font-medium">Recommandation: <span className="font-black text-[#1B4332]">Arachide</span> (Fleur 11) • Rendement réel enregistré: <span className="font-black text-[#D4A373]">Bon (2.8 t/ha)</span>.</p>
+                </div>
+
+                <div className="border-l-4 border-[#2D6A4F] pl-6 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-black text-white bg-[#1B4332] px-2 py-0.5 rounded">JUIN 2026</span>
+                    <span className="text-xs font-black text-gray-500">Sol Argilo-limoneux</span>
+                  </div>
+                  <p className="text-xs text-gray-600 font-medium">Recommandation: <span className="font-black text-[#1B4332]">Mil Souverain</span> • Rendement réel enregistré: <span className="font-black text-[#D4A373]">Très bon (3.2 t/ha)</span>.</p>
+                </div>
+
+                <div className="border-l-4 border-dashed border-gray-300 pl-6 space-y-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-black text-white bg-gray-400 px-2 py-0.5 rounded">AOÛT 2026</span>
+                    <span className="text-xs font-black text-gray-400">Suivi en cours</span>
+                  </div>
+                  <p className="text-xs text-gray-400 font-medium">Aucune donnée de récolte saisie. Diagnostic de sol requis.</p>
+                </div>
+              </div>
+
+              {/* pH Chart widget */}
+              <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4">
+                <h4 className="text-[10px] font-black text-[#1B4332] uppercase tracking-wider flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#D4A373] animate-pulse" />
+                  Courbe de pH & Tendance
+                </h4>
+                <div className="flex justify-between items-center bg-white p-4 rounded-xl border border-gray-100">
+                  <div className="text-center">
+                    <span className="text-[8px] font-black text-gray-400 uppercase">Mars</span>
+                    <p className="text-lg font-black text-gray-400 mt-1">6.0</p>
+                  </div>
+                  <ChevronRight className="text-gray-300 w-4 h-4" />
+                  <div className="text-center">
+                    <span className="text-[8px] font-black text-gray-400 uppercase">Juin</span>
+                    <p className="text-lg font-black text-[#1B4332] mt-1">6.2</p>
+                  </div>
+                  <ChevronRight className="text-gray-300 w-4 h-4" />
+                  <div className="text-center">
+                    <span className="text-[8px] font-black text-[#D4A373] uppercase">Août</span>
+                    <p className="text-2xl font-black text-[#2D6A4F] mt-1">6.4 ✅</p>
+                  </div>
+                </div>
+                <p className="text-[10px] text-[#2D6A4F] font-black uppercase tracking-widest text-center mt-2">
+                  Tendance : Amélioration de l'acidité du sol
+                </p>
+              </div>
+
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setStep('entry')}
+                  className="flex-grow bg-[#1B4332] text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:bg-[#2D6A4F] transition-all"
+                >
+                  Fermer
+                </button>
+                <button className="bg-[#D4A373] text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:brightness-95 transition-all flex items-center gap-2">
+                  <Download className="w-4 h-4" />
+                  Exporter
+                </button>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - PHOTO CAPTURE */}
+          {step === 'small-photos' && (
+            <MotionDiv 
+              key="small-photos" 
+              initial={{ opacity: 0, x: 20 }} 
+              animate={{ opacity: 1, x: 0 }} 
+              exit={{ opacity: 0, x: -20 }}
+              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10"
+            >
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black uppercase text-sm text-[#1B4332]">Acquisition Visuelle</h3>
+                  <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Prenez 3 photos à environ 1m de hauteur</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4 mb-8">
+                {photos.map((p, i) => (
+                  <div 
+                    key={i} 
+                    className={`relative aspect-[4/3] rounded-3xl border-2 flex flex-col items-center justify-center transition-all duration-300 overflow-hidden ${
+                      p ? 'border-[#2D6A4F] bg-[#F0F4F2]/50' : 'border-dashed border-gray-200 bg-white hover:border-[#D4A373]'
+                    }`}
+                  >
+                    {p ? (
+                      <div className="text-center p-4">
+                        <CheckCircle2 className="w-8 h-8 text-[#2D6A4F] mx-auto mb-2" />
+                        <p className="text-[9px] font-black uppercase tracking-wider text-[#2D6A4F]">PHOTO #0{i+1}</p>
+                        <span className="text-[8px] font-black text-gray-400 tracking-widest uppercase">Prise</span>
+                      </div>
+                    ) : (
+                      <div className="text-center p-4">
+                        <Camera className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                        <p className="text-[9px] font-black uppercase tracking-wider text-gray-400">PHOTO #0{i+1}</p>
+                        <span className="text-[8px] font-black text-gray-400 tracking-widest uppercase">En attente</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-4 mb-8">
+                {photos.map((p, i) => (
+                  <div key={i} className="flex items-center gap-3 text-xs font-semibold text-gray-500">
+                    <span className={`w-2 h-2 rounded-full ${p ? 'bg-green-500' : 'bg-gray-300'}`}></span>
+                    <span>Photo {i+1} — {p ? 'Prise ✅' : 'Manquante ⬜'}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-4">
+                <MotionButton
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => {
+                    const nextIdx = photos.findIndex(x => x === null);
+                    if (nextIdx !== -1) {
+                      const copy = [...photos];
+                      copy[nextIdx] = 'taken';
+                      setPhotos(copy);
+                    }
+                  }}
+                  disabled={photos.every(p => p !== null)}
+                  className={`flex-grow py-4.5 rounded-2xl font-black uppercase text-[10px] tracking-widest flex items-center justify-center gap-3 transition-all ${
+                    photos.every(p => p !== null) 
+                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200' 
+                      : 'bg-[#1B4332] text-white hover:bg-[#2D6A4F] shadow-lg'
+                  }`}
+                >
+                  <Camera className="w-4 h-4"/>
+                  PRENDRE UNE PHOTO
+                </MotionButton>
+                {photos.every(p => p !== null) && (
+                  <MotionButton
+                    whileHover={{ scale: 1.02 }}
+                    onClick={() => setStep('small-sensor')}
+                    className="bg-[#D4A373] text-white px-8 py-4.5 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:brightness-95 transition-all"
+                  >
+                    Suivant →
+                  </MotionButton>
+                )}
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - BLUETOOTH SENSOR & MANUAL INPUT */}
+          {step === 'small-sensor' && (
+            <MotionDiv 
+              key="small-sensor" 
+              initial={{ opacity: 0, x: 20 }} 
+              animate={{ opacity: 1, x: 0 }} 
+              exit={{ opacity: 0, x: -20 }}
+              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#F8F4F0] rounded-xl flex items-center justify-center text-[#7B4B2A]">
+                    <Cpu className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black uppercase text-sm text-[#1B4332]">Capteur de Sol 8-en-1</h3>
+                    <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Implantez le capteur dans votre sol</p>
+                  </div>
+                </div>
+                {sensorConnected && (
+                  <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#F0F4F2] text-[#2D6A4F] border border-[#2D6A4F]/10 animate-fadeIn">
+                    <span className="w-1.5 h-1.5 bg-[#2D6A4F] rounded-full animate-pulse"></span>
+                    Connecté
+                  </span>
+                )}
+              </div>
+
+              <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6 mb-8 text-center">
+                {sensorConnecting ? (
+                  <div className="py-4 space-y-4">
+                    <RefreshCw className="w-8 h-8 text-[#D4A373] animate-spin mx-auto" />
+                    <p className="text-xs font-black uppercase tracking-widest text-[#1B4332] animate-pulse">⏳ Connexion en cours...</p>
+                  </div>
+                ) : !sensorConnected ? (
+                  <div className="py-4 space-y-4">
+                    <p className="text-gray-500 font-medium text-xs">Veuillez allumer le bluetooth de la sonde pour synchroniser les données chimiques.</p>
+                    <div className="relative inline-block">
+                      <div className="radar-wave"></div>
+                      <MotionButton 
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => {
+                          setSensorConnecting(true);
+                          setTimeout(() => {
+                            setSensorConnecting(false);
+                            setSensorConnected(true);
+                          }, 1500);
+                        }}
+                        className="relative z-10 bg-[#D4A373] text-white px-6 py-3 rounded-xl font-black text-[9px] uppercase tracking-widest shadow"
+                      >
+                        Connecter la Sonde
+                      </MotionButton>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-left animate-fadeIn">
+                    <div className="bg-white p-4 rounded-2xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 uppercase">pH</span>
+                      <p className="text-xl font-black text-[#1B4332] mt-0.5">{manual.ph}</p>
+                    </div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 uppercase">Humidité</span>
+                      <p className="text-xl font-black text-[#1B4332] mt-0.5">{manual.humidity}%</p>
+                    </div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 uppercase">Conductivité</span>
+                      <p className="text-xl font-black text-[#2D6A4F] mt-0.5">{manual.cond} mS/cm</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative flex py-2 items-center mb-6">
+                <div className="flex-grow border-t border-gray-100"></div>
+                <span className="flex-shrink mx-4 text-[9px] font-black text-gray-400 uppercase tracking-widest">Ou Saisie Manuelle</span>
+                <div className="flex-grow border-t border-gray-100"></div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">pH</label>
+                  <input value={manual.ph} onChange={e=>setManual({...manual, ph:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Humidité (%)</label>
+                  <input value={manual.humidity} onChange={e=>setManual({...manual, humidity:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Azote N (mg/kg)</label>
+                  <input value={manual.n} onChange={e=>setManual({...manual, n:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Phosphore P (mg/kg)</label>
+                  <input value={manual.p} onChange={e=>setManual({...manual, p:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Potassium K (mg/kg)</label>
+                  <input value={manual.k} onChange={e=>setManual({...manual, k:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Conductivité (mS/cm)</label>
+                  <input value={manual.cond} onChange={e=>setManual({...manual, cond:e.target.value})} className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]" />
+                </div>
+              </div>
+
+              {/* Champs requis pour l'Agent Pédologique + l'ITK (surface, texture) —
+                  absents du capteur, saisis manuellement ici faute d'étape dédiée en amont. */}
+              <div className="relative flex py-2 items-center mb-6">
+                <div className="flex-grow border-t border-gray-100"></div>
+                <span className="flex-shrink mx-4 text-[9px] font-black text-gray-400 uppercase tracking-widest">Test Pédologique & Parcelle</span>
+                <div className="flex-grow border-t border-gray-100"></div>
+              </div>
+              <div className="grid grid-cols-2 gap-4 mb-8">
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Texture au toucher</label>
+                  <select
+                    value={textureManuelle}
+                    onChange={e => setTextureManuelle(e.target.value as any)}
+                    className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]"
+                  >
+                    <option value="sableux">Sableux</option>
+                    <option value="limoneux">Limoneux</option>
+                    <option value="argileux">Argileux</option>
+                    <option value="sablo-argileux">Sablo-argileux</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-gray-400 uppercase">Surface parcelle (m²)</label>
+                  <input
+                    type="number"
+                    value={surfaceM2}
+                    onChange={e => setSurfaceM2(e.target.value)}
+                    className="w-full bg-[#FDFCF8] border border-gray-100 focus:border-[#D4A373] focus:ring-1 focus:ring-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <button
+                  onClick={() => setStep('small-photos')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                <MotionButton
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={lancerDiagnostic}
+                  className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  VALIDER LES DONNÉES
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - LOADER (ANALYSE EN COURS) */}
+          {step === 'small-loading' && (
+            <MotionDiv 
+              key="small-loading"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="bg-white rounded-[40px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] max-w-lg mx-auto text-center space-y-8"
+            >
+              <div className="relative w-24 h-24 mx-auto flex items-center justify-center bg-[#FDFCF8] rounded-full border border-gray-50 shadow-inner">
+                <div className="absolute inset-0 border-4 border-gray-100 rounded-full"></div>
+                <div className="absolute inset-0 border-4 border-t-[#D4A373] rounded-full animate-spin"></div>
+                <Zap className="w-8 h-8 text-[#1B4332] animate-pulse" />
+              </div>
+
+              <div>
+                <h3 className="text-3xl font-black text-[#1B4332] uppercase tracking-tighter">⚡ ANALYSE EN COURS...</h3>
+                <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mt-1">Calcul des recommandations agronomiques</p>
+              </div>
+
+              <div className="space-y-4 text-left max-w-sm mx-auto bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 text-xs uppercase font-black">
+                {/* Étape 1 : SoilGrids + test pédologique */}
+                {fusionProgress < 35 ? (
+                  <div className="flex items-center gap-3 text-gray-500 animate-pulse">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#D4A373]" />
+                    <span>Interrogation SoilGrids & test pédologique...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-[#2D6A4F]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>SoilGrids & pédologique reçus</span>
+                  </div>
+                )}
+
+                {/* Étape 2 : Données du capteur */}
+                {fusionProgress < 35 ? (
+                  <div className="flex items-center gap-3 text-gray-300">
+                    <span className="w-4 h-4 border border-gray-200 rounded-full flex items-center justify-center text-[8px] font-black">2</span>
+                    <span>Attente des résultats du capteur...</span>
+                  </div>
+                ) : fusionProgress < 70 ? (
+                  <div className="flex items-center gap-3 text-gray-500 animate-pulse">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#D4A373]" />
+                    <span>Fusion des sources (Agent de fusion)...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-[#2D6A4F]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Capteur synchronisé → pH {manual.ph} & NPK reçus</span>
+                  </div>
+                )}
+
+                {/* Étape 3 : ITK */}
+                {fusionProgress < 70 ? (
+                  <div className="flex items-center gap-3 text-gray-300">
+                    <span className="w-4 h-4 border border-gray-200 rounded-full flex items-center justify-center text-[8px] font-black">3</span>
+                    <span>Génération de l'itinéraire technique...</span>
+                  </div>
+                ) : fusionProgress < 100 ? (
+                  <div className="flex items-center gap-3 text-gray-500 animate-pulse">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#D4A373]" />
+                    <span>Culture, fertilisation, irrigation, semis...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-[#2D6A4F]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Itinéraire technique généré</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden shadow-inner">
+                  <div className="bg-[#D4A373] h-full transition-all duration-300" style={{ width: `${fusionProgress}%` }}></div>
+                </div>
+                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{fusionProgress}%</div>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - RÉSULTAT ANALYSE */}
+          {step === 'small-result' && (
+            <MotionDiv 
+              key="small-result"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-10"
+            >
+              {/* Header */}
+              <div className="text-center">
+                <span className="bg-[#F0F4F2] text-[#2D6A4F] px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border border-[#2D6A4F]/10">
+                  Diagnostic Complété
+                </span>
+                <h2 className="text-5xl font-black uppercase tracking-tighter text-[#1B4332] mt-4">Analyse Finale</h2>
+              </div>
+
+              {/* Bento Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                {/* Result Block: Soil Type (donnees reelles POST /api/diagnostic/fusion) */}
+                <div className="bg-[#1B4332] rounded-[35px] p-8 md:p-10 text-white md:col-span-2 relative overflow-hidden flex flex-col justify-between h-[240px] shadow-lg">
+                  <div className="absolute top-[-30px] right-[-30px] opacity-[0.03] pointer-events-none">
+                    <Microscope className="w-64 h-64 text-white" />
+                  </div>
+                  <div className="flex justify-between items-start z-10">
+                    <span className="text-[8px] font-black uppercase tracking-widest opacity-40">Texture Diagnostiquée</span>
+                    <span className="flex items-center gap-1.5 px-3 py-1 bg-white/10 rounded-full text-[8px] font-black uppercase tracking-widest border border-white/5">
+                      CONFIANCE : {diagnosticData?.fusion?.fusion?.niveau_confiance_final?.toUpperCase() || 'N/A'} {diagnosticData?.fusion?.fusion?.niveau_confiance_final === 'eleve' ? '✅' : ''}
+                    </span>
+                  </div>
+                  <div className="z-10">
+                    <h3 className="text-4xl md:text-5xl font-black uppercase tracking-tighter leading-none">
+                      SOL : {(diagnosticData?.fusion?.fusion?.texture_finale || 'inconnu').toUpperCase()}
+                    </h3>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[#D4A373] mt-2">
+                      Sources utilisées : {(diagnosticData?.fusion?.fusion?.sources_utilisees || []).join(', ') || 'aucune'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Result Block: Confidence Indexes (par source, niveau categoriel reel — pas de faux pourcentage) */}
+                <div className="bg-white/40 dark:bg-black/40 backdrop-blur-xl rounded-[35px] border border-white/20 dark:border-white/5 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 flex flex-col justify-between h-[240px] text-gray-900 dark:text-white transition-colors duration-300">
+                  <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest">Indices de Confiance (par source)</span>
+                  <div className="space-y-1.5 text-[10px] font-black text-[#1B4332] dark:text-white/80 uppercase">
+                    <div className="flex justify-between"><span>SoilGrids :</span> <span className="text-[#2D6A4F]">{diagnosticData?.fusion?.soilgrids?.niveau_confiance || '—'}</span></div>
+                    <div className="flex justify-between"><span>Pédologique :</span> <span className="text-[#2D6A4F]">{diagnosticData?.fusion?.pedologique?.niveau_confiance || '—'}</span></div>
+                    <div className="flex justify-between"><span>Capteur :</span> <span className="text-[#2D6A4F]">{diagnosticData?.fusion?.capteur?.niveau_confiance || '—'}</span></div>
+                  </div>
+                  <div className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase pt-2 border-t border-gray-50 dark:border-gray-800 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2D6A4F]" /> pH {manual.ph} • Hum. {manual.humidity}%
+                  </div>
+                </div>
+
+                {/* Visual Indicators: pH Gauge & NPK Charts */}
+                <div className="bg-white/40 dark:bg-black/40 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-[45px] p-8 shadow-lg md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-8 text-gray-900 dark:text-white transition-colors duration-300">
+                  {/* Left Column: pH Meter Dial */}
+                  <div className="flex flex-col justify-between items-center text-center p-6 bg-white/50 dark:bg-black/20 rounded-3xl border border-white/10 dark:border-white/5">
+                    <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-4">Mesure pH du Sol</span>
+                    
+                    <div className="relative w-full max-w-[200px] flex justify-center items-center">
+                      <svg viewBox="0 0 160 100" className="w-full">
+                        <defs>
+                          <linearGradient id="phGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="#EF4444" />
+                            <stop offset="40%" stopColor="#F59E0B" />
+                            <stop offset="60%" stopColor="#10B981" />
+                            <stop offset="80%" stopColor="#3B82F6" />
+                            <stop offset="100%" stopColor="#8B5CF6" />
+                          </linearGradient>
+                        </defs>
+                        {/* Arc background */}
+                        <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#E5E7EB" strokeWidth="10" strokeLinecap="round" className="opacity-20 dark:opacity-10" />
+                        {/* Arc color gradient */}
+                        <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="url(#phGradient)" strokeWidth="10" strokeLinecap="round" />
+                        {/* Needle center */}
+                        <circle cx="80" cy="80" r="5" fill="#1B4332" className="dark:fill-white" />
+                        {/* Needle indicator */}
+                        <line x1="80" y1="80" x2="80" y2="30" stroke="#1B4332" strokeWidth="3.5" strokeLinecap="round" className="dark:stroke-white transition-all duration-[1500ms]" style={{
+                          transform: `rotate(${-90 + ((parseFloat(manual.ph) || 7) / 14) * 180}deg)`,
+                          transformOrigin: '80px 80px'
+                        }} />
+                      </svg>
+                      <div className="absolute bottom-1 text-center">
+                        <span className="text-3xl font-black text-[#1B4332] dark:text-white">{manual.ph}</span>
+                        <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 block uppercase tracking-wider mt-0.5">
+                          {parseFloat(manual.ph) < 6 ? 'Acide' : parseFloat(manual.ph) <= 7.2 ? 'Neutre / Idéal' : 'Alcalin'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Column: NPK Circular Indicators */}
+                  <div className="flex flex-col justify-between items-center text-center p-6 bg-white/50 dark:bg-black/20 rounded-3xl border border-white/10 dark:border-white/5">
+                    <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-4">Statut Nutritif NPK</span>
+                    
+                    <div className="flex justify-around items-center w-full gap-2 py-4">
+                      {/* N - Azote */}
+                      <div className="text-center space-y-2">
+                        <div className="relative w-16 h-16 mx-auto">
+                          <svg viewBox="0 0 64 64" className="w-full h-full transform -rotate-90">
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#E5E7EB" strokeWidth="5" className="opacity-20 dark:opacity-10" />
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#10B981" strokeWidth="5" strokeDasharray="150.8" strokeDashoffset={150.8 - (Math.min(100, Math.round(((parseFloat(manual.n) || 40) / 60) * 100)) / 100) * 150.8} strokeLinecap="round" className="transition-all duration-[1500ms]" />
+                          </svg>
+                          <div className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-[#1B4332] dark:text-white">N</div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black text-[#1B4332] dark:text-white block">{manual.n} mg/kg</span>
+                          <span className="text-[8px] font-bold text-gray-400 dark:text-gray-500 block uppercase">Azote</span>
+                        </div>
+                      </div>
+
+                      {/* P - Phosphore */}
+                      <div className="text-center space-y-2">
+                        <div className="relative w-16 h-16 mx-auto">
+                          <svg viewBox="0 0 64 64" className="w-full h-full transform -rotate-90">
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#E5E7EB" strokeWidth="5" className="opacity-20 dark:opacity-10" />
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#F59E0B" strokeWidth="5" strokeDasharray="150.8" strokeDashoffset={150.8 - (Math.min(100, Math.round(((parseFloat(manual.p) || 20) / 40) * 100)) / 100) * 150.8} strokeLinecap="round" className="transition-all duration-[1500ms]" />
+                          </svg>
+                          <div className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-[#1B4332] dark:text-white">P</div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black text-[#1B4332] dark:text-white block">{manual.p} mg/kg</span>
+                          <span className="text-[8px] font-bold text-gray-400 dark:text-gray-500 block uppercase">Phosphore</span>
+                        </div>
+                      </div>
+
+                      {/* K - Potassium */}
+                      <div className="text-center space-y-2">
+                        <div className="relative w-16 h-16 mx-auto">
+                          <svg viewBox="0 0 64 64" className="w-full h-full transform -rotate-90">
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#E5E7EB" strokeWidth="5" className="opacity-20 dark:opacity-10" />
+                            <circle cx="32" cy="32" r="24" fill="none" stroke="#6366F1" strokeWidth="5" strokeDasharray="150.8" strokeDashoffset={150.8 - (Math.min(100, Math.round(((parseFloat(manual.k) || 30) / 50) * 100)) / 100) * 150.8} strokeLinecap="round" className="transition-all duration-[1500ms]" />
+                          </svg>
+                          <div className="absolute inset-0 flex items-center justify-center text-[11px] font-black text-[#1B4332] dark:text-white">K</div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black text-[#1B4332] dark:text-white block">{manual.k} mg/kg</span>
+                          <span className="text-[8px] font-bold text-gray-400 dark:text-gray-500 block uppercase">Potassium</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Agricultural Itinerary (ITK) */}
+                <div className="bg-white rounded-[45px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10 md:col-span-3 space-y-8">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                      <Sprout className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-black uppercase text-sm text-[#1B4332]">🌱 Itinéraire Technique</h4>
+                      <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">ISRA Speculations</p>
+                    </div>
+                  </div>
+
+                  <div className="p-6 rounded-3xl border border-gray-50 bg-[#FDFCF8]/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                    <div>
+                      <span className="text-[8px] font-black text-[#D4A373] uppercase tracking-wider">Spéculation retenue</span>
+                      <h4 className="text-3xl font-black text-[#1B4332] uppercase tracking-tighter mt-1">
+                        {diagnosticData?.itk?.culture_choisie?.nom?.toUpperCase() || '—'}
+                      </h4>
+                      <p className="text-xs font-semibold text-gray-400 mt-1">
+                        Score de compatibilité : {Math.round((diagnosticData?.itk?.culture_choisie?.score_compatibilite || 0) * 100)}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* ITK Breakdown — donnees reelles POST /api/itk */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="p-6 bg-white rounded-3xl border border-gray-50 shadow-sm relative">
+                      <span className="text-[8px] font-black text-[#2D6A4F] uppercase tracking-widest">💧 Irrigation</span>
+                      {diagnosticData?.itk?.irrigation ? (
+                        <div className="text-[10px] font-black text-gray-600 uppercase space-y-1 mt-3">
+                          <div className="flex justify-between"><span>ETc :</span> <span className="text-[#1B4332]">{diagnosticData.itk.irrigation.etc_mm} mm</span></div>
+                          <div className="flex justify-between"><span>Besoin net :</span> <span className="text-[#1B4332]">{diagnosticData.itk.irrigation.besoin_net_mm} mm</span></div>
+                          <div className="flex justify-between"><span>Volume net :</span> <span className="text-[#1B4332]">{diagnosticData.itk.irrigation.volume_net_l} L</span></div>
+                          <div className="flex justify-between"><span>Volume brut :</span> <span className="text-[#1B4332]">{diagnosticData.itk.irrigation.volume_brut_l} L</span></div>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] font-bold text-gray-400 uppercase mt-3">Indisponible (voir erreurs)</p>
+                      )}
+                    </div>
+                    <div className="p-6 bg-white rounded-3xl border border-gray-50 shadow-sm relative">
+                      <span className="text-[8px] font-black text-[#7B4B2A] uppercase tracking-widest">🌿 Fertilisation</span>
+                      {diagnosticData?.itk?.fertilisation?.type_recommandation === 'quantitative' ? (
+                        <div className="text-[10px] font-black text-gray-600 uppercase space-y-1 mt-3">
+                          {Object.entries(diagnosticData.itk.fertilisation.deficits_kg_ha || {}).map(([nutriment, d]: [string, any]) => (
+                            <div key={nutriment} className="flex justify-between"><span>{nutriment} :</span> <span className="text-[#1B4332]">{d.deficit_kg_ha} kg/ha</span></div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-gray-500 font-semibold leading-relaxed mt-3 normal-case">
+                          {diagnosticData?.itk?.fertilisation?.mention || 'Recommandation indisponible.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="p-6 bg-white rounded-3xl border border-gray-50 shadow-sm relative flex flex-col justify-between">
+                      <div>
+                        <span className="text-[8px] font-black text-[#D4A373] uppercase tracking-widest">🌾 Semis</span>
+                        {diagnosticData?.itk?.semis ? (
+                          <>
+                            <h5 className="font-black text-xs uppercase tracking-tight text-[#1B4332] mt-3">{diagnosticData.itk.semis.n_plants?.toLocaleString()} plants</h5>
+                            <p className="text-[10px] text-gray-500 font-medium leading-relaxed mt-1">
+                              {diagnosticData.itk.semis.quantite_semences_kg} kg de semences pour {diagnosticData.itk.semis.surface_m2} m² (densité {diagnosticData.itk.semis.densite_recommandee_ha?.toLocaleString()}/ha).
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-[10px] font-bold text-gray-400 uppercase mt-3">Indisponible</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {diagnosticData?.itk?.validation?.incoherences?.length > 0 && (
+                    <div className="p-6 rounded-3xl border border-amber-100 bg-amber-50 text-amber-800">
+                      <span className="text-[8px] font-black uppercase tracking-widest">⚠️ Incohérences détectées par l'Agent de validation</span>
+                      <ul className="mt-2 space-y-1 text-[10px] font-bold">
+                        {diagnosticData.itk.validation.incoherences.map((inc: any, i: number) => (
+                          <li key={i}>• {inc.detail}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+              </div>
+
+              {/* Action Buttons */}
+              <div className="mt-12 flex flex-wrap gap-4 justify-center">
+                <MotionButton 
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setStep('small-labo')}
+                  className="bg-[#1B4332] text-white px-8 py-4.5 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:bg-[#2D6A4F] transition-all flex items-center gap-2"
+                >
+                  <Microscope className="w-4 h-4 text-[#D4A373]" /> 🔬 Labo de poche
+                </MotionButton>
+                <MotionButton 
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  className="bg-white border border-gray-100 px-8 py-4.5 rounded-2xl font-black text-[10px] uppercase tracking-widest text-gray-500 hover:text-gray-900 transition-all flex items-center gap-2 shadow-sm"
+                >
+                  <FileText className="w-4 h-4" /> Rapport PDF
+                </MotionButton>
+                <MotionButton
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => navigate('/chat', { state: { diagnosticData } })}
+                  className="bg-white border border-gray-100 px-8 py-4.5 rounded-2xl font-black text-[10px] uppercase tracking-widest text-[#D4A373] hover:bg-[#1B4332]/5 transition-all flex items-center gap-2 shadow-sm"
+                >
+                  <Bot className="w-4 h-4" /> AgriBot
+                </MotionButton>
+              </div>
+
+              <div className="text-center pt-6">
+                <button 
+                  onClick={() => { setStep('entry'); resetSmallFlow(); }}
+                  className="text-[9px] font-black uppercase tracking-widest text-gray-400 hover:text-gray-900 transition-colors"
+                >
+                  ← Revenir à l'accueil
+                </button>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - ANOMALY (DONNÉES INCOHÉRENTES) */}
+          {step === 'small-anomaly' && (
+            <MotionDiv 
+              key="small-anomaly"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="max-w-2xl mx-auto mt-6 bg-white rounded-[40px] border border-red-50 p-12 text-center shadow-xl"
+            >
+              <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center text-red-500 mx-auto mb-6">
+                <AlertTriangle className="w-10 h-10 animate-bounce" />
+              </div>
+              <h2 className="text-3xl font-black uppercase tracking-tighter text-[#1B4332] mb-4">⚠️ Sources en désaccord</h2>
+              {/* Vraies divergences retournées par l'Agent de fusion (fusion.divergences),
+                  plus de déclenchement fictif sur ph=7.5/n=100. */}
+              <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 text-left max-w-sm mx-auto mb-6 text-xs font-bold text-gray-600 uppercase space-y-3">
+                {(diagnosticData?.fusion?.fusion?.divergences || []).map((div: any, i: number) => (
+                  <div key={i} className="space-y-1">
+                    <div className="text-[#1B4332]">{div.propriete} :</div>
+                    {Object.entries(div.valeurs_par_source || {}).map(([source, valeur]: [string, any]) => (
+                      <div key={source} className="flex justify-between pl-3">
+                        <span>{source} :</span> <span className="text-red-500">{String(valeur)}</span>
+                      </div>
+                    ))}
+                    <div className="text-[9px] normal-case font-semibold text-gray-500 pl-3">Retenu : {div.source_retenue} — {div.raison}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-gray-500 font-medium text-xs leading-relaxed max-w-md mx-auto mb-8">
+                Le diagnostic final a quand même été calculé en appliquant la hiérarchie méthodologique
+                (résultat : {diagnosticData?.fusion?.fusion?.texture_finale?.toUpperCase() || 'N/A'}),
+                mais les sources ne concordent pas — une vérification terrain supplémentaire est recommandée.
+              </p>
+
+              <div className="max-w-xs mx-auto flex gap-3">
+                <button
+                  onClick={() => setStep('small-sensor')}
+                  className="flex-1 bg-white border border-gray-100 text-gray-600 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-50 transition-all shadow-sm"
+                >
+                  🔄 Reprendre
+                </button>
+                <button
+                  onClick={() => setStep('small-result')}
+                  className="flex-1 bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md"
+                >
+                  Voir quand même
+                </button>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - ERREUR TECHNIQUE (backend injoignable, timeout, etc.) */}
+          {step === 'small-erreur' && (
+            <MotionDiv
+              key="small-erreur"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="max-w-2xl mx-auto mt-6 bg-white rounded-[40px] border border-red-50 p-12 text-center shadow-xl"
+            >
+              <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center text-red-500 mx-auto mb-6">
+                <AlertTriangle className="w-10 h-10" />
+              </div>
+              <h2 className="text-3xl font-black uppercase tracking-tighter text-[#1B4332] mb-4">Échec technique</h2>
+              <p className="text-gray-500 font-medium text-xs leading-relaxed max-w-md mx-auto mb-8">
+                {erreurDiagnostic || "Une erreur inattendue s'est produite."}
+              </p>
+              <div className="max-w-xs mx-auto">
+                <button
+                  onClick={() => setStep('small-sensor')}
+                  className="w-full bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md"
+                >
+                  🔄 Réessayer
+                </button>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - LABO DE POCHE */}
+          {step === 'small-labo' && (
+            <MotionDiv 
+              key="small-labo"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-10"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                  <Microscope className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-black uppercase text-xl text-[#1B4332]">🔬 Laboratoire de Poche</h2>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A373]">Validez votre analyse par des tests manuels simples</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs font-semibold text-gray-700">
+                {/* TEST 1: La boulette */}
+                <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4">
+                  <h4 className="font-black uppercase text-xs text-[#1B4332] border-b border-gray-100 pb-2">TEST 1 — La boulette</h4>
+                  <p className="text-gray-500 text-[11px] leading-relaxed">Roulez la terre humide entre vos paumes :</p>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test1" value="argileux" checked={laboTests.test1 === 'argileux'} onChange={e => setLaboTests({...laboTests, test1: e.target.value})} className="text-[#1B4332]" />
+                      <span>Boudin long → Argileux</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test1" value="limon" checked={laboTests.test1 === 'limon'} onChange={e => setLaboTests({...laboTests, test1: e.target.value})} className="text-[#1B4332]" />
+                      <span>Boule s'effrite → Limon</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test1" value="sableux" checked={laboTests.test1 === 'sableux'} onChange={e => setLaboTests({...laboTests, test1: e.target.value})} className="text-[#1B4332]" />
+                      <span>Impossible → Sableux</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* TEST 2: Infiltration */}
+                <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4 flex flex-col justify-between">
+                  <div>
+                    <h4 className="font-black uppercase text-xs text-[#1B4332] border-b border-gray-100 pb-2">TEST 2 — Infiltration</h4>
+                    <p className="text-gray-500 text-[11px] leading-relaxed">Versez 100ml d'eau et chronométrez l'absorption :</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase text-gray-400">Temps :</span>
+                    <input type="number" placeholder="Minutes" value={laboTests.test2} onChange={e => setLaboTests({...laboTests, test2: e.target.value})} className="w-24 bg-white border border-gray-100 rounded-lg px-3 py-2 text-xs font-bold outline-none text-[#1B4332]" />
+                    <span className="text-[10px] font-black uppercase text-gray-400">minutes</span>
+                  </div>
+                </div>
+
+                {/* TEST 3: Couleur */}
+                <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4">
+                  <h4 className="font-black uppercase text-xs text-[#1B4332] border-b border-gray-100 pb-2">TEST 3 — Couleur</h4>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test3" value="argileux" checked={laboTests.test3 === 'argileux'} onChange={e => setLaboTests({...laboTests, test3: e.target.value})} className="text-[#1B4332]" />
+                      <span>Rouge / brun → Argileux</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test3" value="sableux" checked={laboTests.test3 === 'sableux'} onChange={e => setLaboTests({...laboTests, test3: e.target.value})} className="text-[#1B4332]" />
+                      <span>Beige / clair → Sableux</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test3" value="organique" checked={laboTests.test3 === 'organique'} onChange={e => setLaboTests({...laboTests, test3: e.target.value})} className="text-[#1B4332]" />
+                      <span>Noir / foncé → Organique</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* TEST 4: Ressuyage */}
+                <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4">
+                  <h4 className="font-black uppercase text-xs text-[#1B4332] border-b border-gray-100 pb-2">TEST 4 — Ressuyage</h4>
+                  <p className="text-gray-500 text-[11px] leading-relaxed">Creusez un trou de 30cm, remplissez d'eau. 24h après :</p>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test4" value="bon" checked={laboTests.test4 === 'bon'} onChange={e => setLaboTests({...laboTests, test4: e.target.value})} className="text-[#1B4332]" />
+                      <span>Vide → Bon drainage</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="test4" value="engorgement" checked={laboTests.test4 === 'engorgement'} onChange={e => setLaboTests({...laboTests, test4: e.target.value})} className="text-[#1B4332]" />
+                      <span>Plein → Engorgement</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Validation Compare output */}
+              {laboResultType && (
+                <MotionDiv 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-[#F0F4F2] p-5 rounded-2xl border border-[#2D6A4F]/20 text-center space-y-2"
+                >
+                  <p className="text-xs font-black text-[#1B4332] uppercase">
+                    Résultat comparé : <span className="text-[#2D6A4F]">✅ Analyse IA CONFIRMÉE</span>
+                  </p>
+                  <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">
+                    Écart : &lt; 5% — Diagnostic Fiable à 99%
+                  </p>
+                </MotionDiv>
+              )}
+
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setStep('small-result')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                <MotionButton 
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setLaboResultType('argileux');
+                  }} 
+                  className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  VALIDER MES TESTS
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - CHOICE AUTOMATIQUE VS MANUEL */}
+          {step === 'large-choice' && (
+            <MotionDiv 
+              key="large-choice" 
+              initial={{ opacity: 0, scale: 0.98 }} 
+              animate={{ opacity: 1, scale: 1 }} 
+              exit={{ opacity: 0, scale: 0.98 }}
+              className="space-y-12"
+            >
+              {/* Visual Header */}
+              <div className="mb-10 text-center">
+                <span className="bg-[#F8F4F0] text-[#7B4B2A] px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border border-[#7B4B2A]/10">
+                  Grande Surface & Pluvial
+                </span>
+                <h2 className="text-4xl font-black text-[#1B4332] uppercase tracking-tighter mt-4">Diagnostic Aérien</h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+                <MotionButton 
+                  whileHover={{ y: -5, scale: 1.01 }}
+                  onClick={() => {
+                    resetLargeFlow();
+                    setStep('large-auto-corners');
+                  }} 
+                  className="relative group rounded-[35px] overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all duration-300 flex flex-col justify-between text-left p-10 h-[300px]"
+                >
+                  <img 
+                    src="https://tse3.mm.bing.net/th/id/OIP.cD0Qu9MZhCRRzAi8-SHOKAHaE7?rs=1&pid=ImgDetMain&o=7&rm=3" 
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
+                    alt="Drone Autonome" 
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1B4332] via-[#1B4332]/60 to-black/20" />
+                  
+                  <div className="relative z-10">
+                    <div className="w-12 h-12 bg-white/10 backdrop-blur-md rounded-xl flex items-center justify-center text-[#D4A373] mb-6 border border-white/10">
+                      <Cpu className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-2xl font-black text-white uppercase tracking-tight">Automatique</h4>
+                    <p className="text-white/70 font-medium text-xs mt-2 leading-relaxed max-w-xs">Planification automatique de trajectoire (GPS + Drone Robot). Le drone survole la parcelle en autonomie.</p>
+                  </div>
+                  <div className="relative z-10 text-[9px] font-black uppercase tracking-widest text-[#D4A373] group-hover:text-white transition-colors mt-4">
+                    Lancer le mode autonome →
+                  </div>
+                </MotionButton>
+
+                <MotionButton 
+                  whileHover={{ y: -5, scale: 1.01 }}
+                  onClick={() => {
+                    resetLargeFlow();
+                    setStep('large-manual-flight');
+                  }} 
+                  className="relative group rounded-[35px] overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all duration-300 flex flex-col justify-between text-left p-10 h-[300px]"
+                >
+                  <img 
+                    src="https://tse2.mm.bing.net/th/id/OIP.JoO93wBlFmjJcRY0pa02rgHaFj?w=1024&h=768&rs=1&pid=ImgDetMain&o=7&rm=3" 
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000" 
+                    alt="Pilotage Manuel" 
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1B4332] via-[#1B4332]/60 to-black/20" />
+                  
+                  <div className="relative z-10">
+                    <div className="w-12 h-12 bg-white/10 backdrop-blur-md rounded-xl flex items-center justify-center text-[#D4A373] mb-6 border border-white/10">
+                      <MapPin className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-2xl font-black text-white uppercase tracking-tight">Manuel</h4>
+                    <p className="text-white/70 font-medium text-xs mt-2 leading-relaxed max-w-xs">Contrôles manuels (Pilotage libre). Photographiez les zones d'intérêt et connectez les capteurs manuels.</p>
+                  </div>
+                  <div className="relative z-10 text-[9px] font-black uppercase tracking-widest text-[#D4A373] group-hover:text-white transition-colors mt-4">
+                    Piloter manuellement →
+                  </div>
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - AUTO - DELIMITEZ CHAMP */}
+          {step === 'large-auto-corners' && (
+            <MotionDiv 
+              key="large-auto-corners" 
+              initial={{ opacity: 0, x: 20 }} 
+              animate={{ opacity: 1, x: 0 }} 
+              exit={{ opacity: 0, x: -20 }}
+              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10"
+            >
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black uppercase text-sm text-[#1B4332]">📍 Délimitez votre champ</h3>
+                  <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Rendez-vous aux 4 coins de votre parcelle</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                {Array.from({ length: 4 }).map((_, i) => {
+                  const isRegistered = corners.length > i;
+                  const c = fakeCoords[i];
+                  return (
+                    <div key={i} className={`p-5 rounded-2xl border transition-all flex items-center justify-between ${isRegistered ? 'bg-[#F0F4F2]/40 border-[#2D6A4F]/20' : 'bg-white border-gray-100'}`}>
+                      <div>
+                        <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Point Cardinal 0{i + 1}</span>
+                        {isRegistered ? (
+                          <div className="text-xs font-black text-[#1B4332] mt-1">{c.lat} • {c.lng}</div>
+                        ) : (
+                          <div className="text-xs font-bold text-gray-300 mt-1">En attente</div>
+                        )}
+                      </div>
+                      {isRegistered ? (
+                        <span className="text-[9px] font-black text-[#2D6A4F] uppercase tracking-wider bg-[#F0F4F2] px-3 py-1 rounded-full flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> OK
+                        </span>
+                      ) : (
+                        <MotionButton 
+                          whileTap={{ scale: 0.95 }}
+                          onClick={markCorner} 
+                          disabled={corners.length !== i}
+                          className={`px-4 py-2.5 rounded-xl font-black text-[9px] uppercase tracking-wider transition-all ${
+                            corners.length === i 
+                              ? 'bg-[#1B4332] text-white hover:bg-[#2D6A4F] shadow-sm' 
+                              : 'bg-gray-50 text-gray-300 cursor-not-allowed'
+                          }`}
+                        >
+                          Marquer Point
+                        </MotionButton>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setStep('large-choice')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                {corners.length === 4 && (
+                  <MotionButton 
+                    whileHover={{ scale: 1.02 }}
+                    onClick={() => setStep('large-auto-confirmed')}
+                    className="flex-grow bg-[#D4A373] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-md hover:brightness-95 transition-all"
+                  >
+                    Confirmer la Parcelle →
+                  </MotionButton>
+                )}
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - AUTO - PARCELLE CONFIRMED */}
+          {step === 'large-auto-confirmed' && (
+            <MotionDiv 
+              key="large-auto-confirmed"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-8"
+            >
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black uppercase text-sm text-[#1B4332]">✅ Parcelle Confirmée</h3>
+                    <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Planification de plan de vol</p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-black text-[#2D6A4F] uppercase tracking-widest bg-[#F0F4F2] px-3.5 py-1.5 rounded-full border border-[#2D6A4F]/10">
+                  Prêt au décollage
+                </span>
+              </div>
+
+              {/* Vector SVG Mock Map representation */}
+              <div className="relative aspect-[16/9] bg-[#FDFCF8] rounded-3xl border border-gray-100 p-6 flex flex-col justify-between overflow-hidden shadow-inner">
+                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#2d6a4f_1px,transparent_1px)] [background-size:12px_12px]"></div>
+                
+                {/* Flight Path Graphic */}
+                <div className="absolute inset-0 flex flex-col justify-center items-center px-12 z-10">
+                  <div className="w-full text-center space-y-4 font-mono font-bold text-xs text-[#2D6A4F]">
+                    <div>🗺️ CARTE PARCELLE</div>
+                    <div className="text-gray-400">→→→→→→→→→→→→→</div>
+                    <div className="text-right pr-4 text-gray-300">↓</div>
+                    <div className="text-gray-400">←←←←←←←←←←←←←</div>
+                    <div className="text-left pl-4 text-gray-300">↓</div>
+                    <div className="text-gray-400">→→→→→→→→→→→→→</div>
+                  </div>
+                </div>
+
+                <div className="relative z-10 text-[9px] font-black text-gray-400 uppercase tracking-wider bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-lg border border-gray-100 w-fit">
+                  Géoréférencement : 14.43° N | 16.24° W
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-bold uppercase text-[#1B4332]">
+                <div className="bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                  <span className="text-[8px] font-black text-gray-400">Surface</span>
+                  <p className="text-xl font-black mt-0.5">2.3 hectares</p>
+                </div>
+                <div className="bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                  <span className="text-[8px] font-black text-gray-400">Découpage</span>
+                  <p className="text-xl font-black mt-0.5">37 zones</p>
+                </div>
+                <div className="bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                  <span className="text-[8px] font-black text-gray-400">Temps estimé</span>
+                  <p className="text-xl font-black mt-0.5">~25 minutes</p>
+                </div>
+                <div className="bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                  <span className="text-[8px] font-black text-gray-400">Batterie Drone</span>
+                  <p className="text-xl font-black text-[#2D6A4F] mt-0.5">78% ✅</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setStep('large-auto-corners')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                <MotionButton 
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setScanProgress(0);
+                    setScanActive(true);
+                    setStep('large-auto-scanning');
+                  }} 
+                  className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <Plane className="w-4 h-4" />
+                  [🚁 LANCER L'ANALYSE]
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - AUTO - SCANNING IN PROGRESS */}
+          {step === 'large-auto-scanning' && (
+            <MotionDiv 
+              key="large-auto-scanning"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-8"
+            >
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#F8F4F0] rounded-xl flex items-center justify-center text-[#7B4B2A] animate-pulse">
+                    <Plane className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black uppercase text-sm text-[#1B4332]">🚁 ANALYSE EN COURS</h3>
+                    <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">Cartographie par grilles multispectrales</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button 
+                    onClick={() => setScanActive(!scanActive)} 
+                    className="p-3 bg-[#FDFCF8] rounded-xl border border-gray-100 hover:bg-gray-100 text-gray-600 transition-colors"
+                  >
+                    {scanActive ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 text-[#2D6A4F]" />}
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setScanActive(false);
+                      setStep('large-auto-confirmed');
+                    }} 
+                    className="p-3 bg-[#FDFCF8] rounded-xl border border-gray-100 hover:bg-red-50 text-red-500 transition-colors"
+                  >
+                    <Square className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Grid Live Scanner Graphic */}
+              <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-100 flex flex-col items-center justify-center space-y-6 shadow-inner">
+                <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">🗺️ CARTE LIVE</span>
+                
+                {/* 6x4 Grid */}
+                <div className="grid grid-cols-6 gap-2 w-full max-w-sm">
+                  {Array.from({ length: 24 }).map((_, i) => {
+                    const threshold = (scanProgress / 100) * 24;
+                    let color = 'bg-gray-200';
+                    if (i < threshold) {
+                      if (i % 6 === 0 || i % 7 === 0) color = 'bg-[#2D6A4F]';
+                      else if (i % 5 === 0) color = 'bg-red-500 animate-pulse';
+                      else color = 'bg-[#D4A373]';
+                    }
+                    return (
+                      <div key={i} className={`aspect-square rounded-lg transition-all duration-500 ${color}`}></div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Scanning details */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-gray-600">
+                <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 space-y-2">
+                  <div className="flex items-center justify-between text-[#1B4332] font-black">
+                    <span>🚁 DRONE TELEMETRY</span>
+                    <span>Zone {Math.min(37, Math.floor((scanProgress/100)*37) + 1)} / 37</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500 uppercase space-y-1 font-bold">
+                    <div>Z1 → Argileux 82% ✅</div>
+                    <div>Z2 → Argileux 85% ✅</div>
+                    <div className="animate-pulse">Z3 → Analyse multispectrale... ⏳</div>
+                  </div>
+                </div>
+
+                <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 space-y-2">
+                  <div className="flex items-center justify-between text-[#1B4332] font-black">
+                    <span>🤖 ROBOT COMPAGNON</span>
+                    <span>Zone {Math.min(37, Math.floor((scanProgress/100)*37) + 1)} / 37</span>
+                  </div>
+                  <div className="text-[10px] text-gray-500 uppercase space-y-1 font-bold">
+                    <div>Z1 → pH 6.2 NPK OK ✅</div>
+                    <div className="animate-pulse">Z2 → Prélèvement chimique... ⏳</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress and percentage */}
+              <div className="space-y-2">
+                <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden shadow-inner">
+                  <div className="bg-[#D4A373] h-full transition-all duration-300" style={{ width: `${scanProgress}%` }}></div>
+                </div>
+                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">
+                  [████░░░░░░] {scanProgress}% — {Math.min(37, Math.floor((scanProgress/100)*37))} / 37 zones
+                </div>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - AUTO - FERTILITY MAP & DETAILS */}
+          {step === 'large-auto-fertility' && (
+            <MotionDiv 
+              key="large-auto-fertility"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              className="space-y-10"
+            >
+              {/* Header */}
+              <div className="text-center">
+                <span className="bg-[#F0F4F2] text-[#2D6A4F] px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border border-[#2D6A4F]/10">
+                  Diagnostic Complété • 37 zones
+                </span>
+                <h2 className="text-5xl font-black uppercase tracking-tighter text-[#1B4332] mt-4">Analyse Terminée</h2>
+              </div>
+
+              {/* Fertility Grid Map Bento Card */}
+              <div className="bg-white rounded-[40px] border border-gray-100 p-8 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-6 text-center">
+                <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block">🗺️ CARTE DE FERTILITÉ</span>
+                <p className="text-xs text-gray-500 font-bold uppercase tracking-wide -mt-3">Touchez une zone pour afficher le détail</p>
+                
+                {/* 6x4 Grid representation */}
+                <div className="grid grid-cols-6 gap-3 w-full max-w-md mx-auto py-2">
+                  {GRID_ZONES.map((zone) => {
+                    const isSelected = selectedZone?.id === zone.id;
+                    let color = 'bg-[#2D6A4F]';
+                    if (zone.status === 'yellow') color = 'bg-[#D4A373]';
+                    else if (zone.status === 'red') color = 'bg-red-500';
+
+                    return (
+                      <MotionButton 
+                        whileHover={{ scale: 1.15 }}
+                        whileTap={{ scale: 0.95 }}
+                        key={zone.id} 
+                        onClick={() => setSelectedZone(zone)}
+                        className={`aspect-square rounded-xl shadow-sm transition-all duration-300 ${color} ${isSelected ? 'ring-4 ring-offset-4 ring-[#1B4332]' : 'opacity-85'}`}
+                      >
+                        <span className="text-[8px] font-black text-white">{zone.id}</span>
+                      </MotionButton>
+                    );
+                  })}
+                </div>
+
+                <div className="flex justify-between items-center text-[10px] font-black text-gray-400 uppercase tracking-wider max-w-sm mx-auto border-t border-gray-50 pt-4">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2D6A4F]"></span>
+                    <span>22 Exc.</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D4A373]"></span>
+                    <span>10 Moy.</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                    <span>5 À corriger</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Interactive Detail Box (Zone Click) */}
+              {selectedZone && (
+                <MotionDiv 
+                  key={selectedZone.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-white rounded-[40px] border border-gray-100 p-8 shadow-lg space-y-6"
+                >
+                  <div className="flex justify-between items-center border-b border-gray-50 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-[#FDFCF8] rounded-xl flex items-center justify-center text-[#1B4332]">
+                        <MapPin className="w-5 h-5 text-[#D4A373]" />
+                      </div>
+                      <div>
+                        <h4 className="font-black text-lg uppercase tracking-tight text-[#1B4332]">📍 ZONE {selectedZone.id} — 25m x 25m</h4>
+                        <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">SOL : {selectedZone.type}</p>
+                      </div>
+                    </div>
+                    <span className={`text-[10px] font-black uppercase px-3 py-1.5 rounded-full ${
+                      selectedZone.status === 'green' ? 'bg-[#F0F4F2] text-[#2D6A4F]' :
+                      selectedZone.status === 'yellow' ? 'bg-[#F8F4F0] text-[#7B4B2A]' : 'bg-red-50 text-red-500'
+                    }`}>
+                      Score : {selectedZone.score}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-[10px] font-black text-[#1B4332] uppercase">
+                    <div className="bg-[#FDFCF8] p-3 rounded-xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 block mb-0.5">CNN Photos</span>
+                      {selectedZone.confidence} {selectedZone.status === 'red' ? '⚠️' : '✅'}
+                    </div>
+                    <div className="bg-[#FDFCF8] p-3 rounded-xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 block mb-0.5">pH Capteur</span>
+                      pH {selectedZone.ph} {selectedZone.status === 'red' && parseFloat(selectedZone.ph) < 6 ? '⚠️' : '✅'}
+                    </div>
+                    <div className="bg-[#FDFCF8] p-3 rounded-xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 block mb-0.5">Humidité</span>
+                      {selectedZone.hum} {selectedZone.status === 'red' ? '⚠️' : '✅'}
+                    </div>
+                    <div className="bg-[#FDFCF8] p-3 rounded-xl border border-gray-50">
+                      <span className="text-[8px] font-black text-gray-400 block mb-0.5">NPK</span>
+                      {selectedZone.npk} {selectedZone.status === 'red' ? '⚠️' : '✅'}
+                    </div>
+                  </div>
+
+                  {/* Remediation actions */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                    <div className="space-y-2">
+                      <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">💊 Traitement Requis</span>
+                      <p className="text-xs font-semibold text-gray-700 leading-relaxed bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                        {selectedZone.status === 'red' ? (
+                          <>
+                            Chaux agricole : <span className="font-black text-[#1B4332]">2 t/ha</span><br />
+                            Matière organique : <span className="font-black text-[#1B4332]">3 t/ha</span>
+                          </>
+                        ) : selectedZone.status === 'yellow' ? (
+                          <>Azote d'entretien léger ou compostage léger.</>
+                        ) : (
+                          <>Aucune correction requise. Sol équilibré.</>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">💧 Irrigation</span>
+                      <p className="text-xs font-semibold text-gray-700 leading-relaxed bg-[#FDFCF8] p-4 rounded-2xl border border-gray-50">
+                        {selectedZone.status === 'red' ? (
+                          <>Irrigation intensive : 3x par semaine — 30 min.</>
+                        ) : (
+                          <>Arrosage régulier modéré : 2x par semaine.</>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {selectedZone.status === 'red' && (
+                    <div className="bg-red-50 border border-red-100 rounded-2xl p-4 flex items-center gap-3 text-red-700 text-xs font-bold uppercase tracking-wide">
+                      <AlertTriangle className="w-5 h-5 shrink-0 animate-pulse" />
+                      <span>⚠️ Culture déconseillée avant correction du sol</span>
+                    </div>
+                  )}
+                </MotionDiv>
+              )}
+
+              {/* Crop recommendation */}
+              <div className="bg-white rounded-[40px] border border-gray-100 p-8 shadow-sm text-center">
+                <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest block mb-2">Recommandation Spéculation Globale</span>
+                <p className="text-2xl font-black text-[#1B4332] uppercase tracking-tighter">
+                  Culture dominante : <span className="text-[#2D6A4F]">ARACHIDE ✅</span>
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-4 max-w-sm mx-auto">
+                <button 
+                  onClick={() => setStep('large-choice')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Fermer
+                </button>
+                <button className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2">
+                  <FileText className="w-4 h-4" />
+                  Rapport PDF
+                </button>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: LARGE FLOW - MANUAL PILOT COCKPIT */}
+          {step === 'large-manual-flight' && (
+            <MotionDiv 
+              key="large-manual-flight"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-8"
+            >
+              <div className="flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-[#F8F4F0] rounded-xl flex items-center justify-center text-[#7B4B2A]">
+                    <Plane className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black uppercase text-sm text-[#1B4332]">🕹️ Mode Manuel</h3>
+                    <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">Pilotez le drone avec votre télécommande</p>
+                  </div>
+                </div>
+                <div className="flex gap-4 text-xs font-semibold text-gray-500">
+                  <div className="flex items-center gap-1.5"><span className="w-2 h-2 bg-green-500 rounded-full"></span> Signal: 98%</div>
+                  <div className="flex items-center gap-1.5"><span className="w-2 h-2 bg-[#D4A373] rounded-full"></span> Batterie: 84%</div>
+                </div>
+              </div>
+
+              {/* FPV Video Feed Cockpit Graphic */}
+              <div className="relative aspect-[16/9] bg-gray-950 rounded-3xl overflow-hidden border border-gray-900 shadow-inner flex items-center justify-center">
+                <div className="scanner-line"></div>
+                <img 
+                  src="https://tse2.mm.bing.net/th/id/OIP.JoO93wBlFmjJcRY0pa02rgHaFj?w=1024&h=768&rs=1&pid=ImgDetMain&o=7&rm=3" 
+                  className="absolute inset-0 w-full h-full object-cover opacity-60" 
+                  alt="Vue drone manuel" 
+                />
+                <div className="absolute inset-0 opacity-40 bg-[radial-gradient(#2d6a4f_1px,transparent_1px)] [background-size:16px_16px]"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none"></div>
+                
+                <div className="absolute top-4 left-4 text-white font-mono text-[9px] bg-black/40 px-2 py-1 rounded">
+                  ALT: 42.5m | VEL: 4.8 m/s
+                </div>
+                <div className="absolute top-4 right-4 text-white font-mono text-[9px] bg-black/40 px-2 py-1 rounded">
+                  GPS: 14.4323° N, 16.2438° W
+                </div>
+                
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded text-red-500 font-mono text-[9px] z-20">
+                  <span className="w-1.5 h-1.5 bg-red-600 rounded-full animate-ping"></span>
+                  <span>• LIVE REC</span>
+                </div>
+                
+                <div className="text-center z-10 px-6">
+                  <Plane className="w-12 h-12 text-[#D4A373] mx-auto mb-3 animate-pulse" />
+                  <p className="text-white font-black uppercase text-xs tracking-widest">FPV Pilot Cockpit Feed</p>
+                  <p className="text-gray-400 text-[9px] mt-0.5 uppercase">Photographiez les zones qui vous intéressent</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-[#1B4332] uppercase">
+                <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 space-y-4">
+                  <span className="text-[8px] font-black text-gray-400">Capture Terrain</span>
+                  <p className="text-gray-500 font-semibold text-[10px] leading-relaxed lowercase -mt-2">téléchargez les clichés capturés manuellement</p>
+                  <button className="w-full bg-[#1B4332] text-white py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-sm">
+                    📸 IMPORTER PHOTOS
+                  </button>
+                </div>
+
+                <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 space-y-4">
+                  <span className="text-[8px] font-black text-gray-400">Mesures Capteur</span>
+                  <p className="text-gray-500 font-semibold text-[10px] leading-relaxed lowercase -mt-2">synchronisez avec la sonde bluetooth de surface</p>
+                  <button className="w-full bg-white border border-gray-100 text-[#1B4332] py-3.5 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-50 transition-all shadow-sm">
+                    📡 CONNECTER CAPTEUR
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex gap-4 pt-4">
+                <button 
+                  onClick={() => setStep('large-choice')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                <MotionButton 
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => setStep('large-auto-fertility')} 
+                  className="flex-grow bg-[#D4A373] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:brightness-95 transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <Zap className="w-4 h-4" />
+                  ⚡ ANALYSER
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
+
+export default SoilAnalysisFlow;

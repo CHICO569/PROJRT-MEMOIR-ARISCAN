@@ -1,0 +1,114 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import ForeignKey, Numeric, Integer, Text, DateTime, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+class Parcelle(Base):
+    __tablename__ = "parcelles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Référence auth.users(id), gérée par Supabase Auth — pas de table locale à mapper ici.
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    nom: Mapped[str] = mapped_column(Text, nullable=False)
+    lat: Mapped[float] = mapped_column(nullable=False)
+    lon: Mapped[float] = mapped_column(nullable=False)
+    surface_m2: Mapped[float] = mapped_column(Numeric, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ZoneHomogene(Base):
+    __tablename__ = "zones_homogenes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    parcelle_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("parcelles.id"), nullable=False)
+    numero_zone: Mapped[int] = mapped_column(Integer, nullable=False)
+    point_mesure_lat: Mapped[float | None] = mapped_column(nullable=True)
+    point_mesure_lon: Mapped[float | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Diagnostic(Base):
+    __tablename__ = "diagnostics"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    zone_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("zones_homogenes.id"), nullable=False)
+    texture_argile: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    texture_sable: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    texture_limon: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    ph: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    azote: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    phosphore: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    potassium: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    conductivite_electrique: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    sources_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    niveau_confiance: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ITK(Base):
+    __tablename__ = "itk"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    zone_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("zones_homogenes.id"), nullable=False)
+    diagnostic_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("diagnostics.id"), nullable=False)
+    culture_recommandee: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fertilisation_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    irrigation_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    densite_semis_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    niveau_confiance: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SavoirEndogene(Base):
+    __tablename__ = "savoirs_endogenes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Auteur de la soumission. Nullable pour rester compatible avec d'éventuelles lignes
+    # existantes créées avant l'ajout de la colonne (migration alter table).
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    culture: Mapped[str | None] = mapped_column(Text, nullable=True)
+    zone_geo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    saison: Mapped[str | None] = mapped_column(Text, nullable=True)
+    probleme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pratique: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resultat: Mapped[str | None] = mapped_column(Text, nullable=True)
+    statut_validation: Mapped[str] = mapped_column(Text, server_default="non_valide")
+    # NOTE : la colonne "votes" a été retirée (voir supabase/schema.sql) — le score est
+    # désormais calculé en temps réel dans la vue `savoirs_avec_score` à partir de
+    # `savoirs_votes`. Ne pas la remapper ici.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SavoirVote(Base):
+    __tablename__ = "savoirs_votes"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    savoir_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("savoirs_endogenes.id"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    valeur: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SavoirAvecScore(Base):
+    """Mappe la vue en lecture seule `savoirs_avec_score` (savoirs_endogenes + score agrégé
+    des votes). Ne jamais insérer/mettre à jour via ce modèle : la vue n'est pas éditable
+    telle quelle (colonne `score` calculée par agrégation)."""
+
+    __tablename__ = "savoirs_avec_score"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    culture: Mapped[str | None] = mapped_column(Text, nullable=True)
+    zone_geo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    saison: Mapped[str | None] = mapped_column(Text, nullable=True)
+    probleme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pratique: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resultat: Mapped[str | None] = mapped_column(Text, nullable=True)
+    statut_validation: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    score: Mapped[int] = mapped_column(Integer)

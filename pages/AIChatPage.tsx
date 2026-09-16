@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { useAuth } from '../App';
 
-const { useNavigate } = ReactRouterDOM as any;
+const { useNavigate, useLocation } = ReactRouterDOM as any;
 const MotionDiv = motion.div as any;
 
 type Language = 'fr' | 'wo';
@@ -232,8 +232,65 @@ export const AGRIBOT_DB: Record<Language, Record<string, string>> = {
   }
 };
 
+// Résumé statique des références FAO/ISRA/DAPSA citées dans la méthodologie
+// AgriScan+, codé en dur pour l'instant. LIMITATION TEMPORAIRE ASSUMÉE : ce n'est
+// PAS du RAG (pas de recherche/embedding, pas de pgvector) — juste un extrait
+// condensé injecté tel quel dans le system prompt à chaque appel. À remplacer par
+// une vraie recherche vectorielle (pgvector côté Supabase) une fois la connexion DB
+// confirmée stable ; voir méthodologie section 8/9 pour l'architecture cible.
+const REFERENCES_METHODOLOGIQUES = `
+RÉFÉRENCES INSTITUTIONNELLES CONDENSÉES (FAO / ISRA / DAPSA — bassin arachidier Kaolack-Saloum) :
+- FAO Penman-Monteith (FAO Irrigation and Drainage Paper 56) : ETc = ET0 × Kc. Kc arachide ≈ 1.15 en mi-saison, mil/sorgho ≈ 1.0-1.1, maïs ≈ 1.2, niébé ≈ 1.05.
+- ISRA-CNRA Bambey / CIRAD : essais sur Guiera senegalensis et Piliostigma reticulatum comme bio-indicateurs de sol sableux "Dior" ; Faidherbia albida associé à une forte fertilité (+46% carbone, +73% rendement mil sous couvert).
+- Types de sols du bassin arachidier : Dior (sableux, filtrant, pauvre), Deck (argilo-limoneux, plus fertile), Deck-Dior (intermédiaire).
+- DAPSA : contextualisation des recommandations à l'échelle du Sénégal, données de production par région.
+- Cultures principales du bassin arachidier : arachide, mil, sorgho, niébé, maïs — voir référentiel agronomique de la plateforme pour les besoins N-P-K et densités de semis indicatifs.
+`.trim();
+
+// Construit un résumé condensé du diagnostic + ITK réels de la session (reçus via
+// navigate('/chat', { state: { diagnosticData } }) depuis SoilAnalysisFlow.tsx), à
+// injecter dans le system prompt. Retourne null si aucun diagnostic n'est disponible
+// dans cette session (utilisateur arrivé directement sur /chat sans passer par une
+// analyse) — dans ce cas AgriBot répond de façon générale, sans prétendre avoir des
+// données de parcelle.
+function construireResumeDiagnostic(diagnosticData: any): string | null {
+  if (!diagnosticData) return null;
+  const fusion = diagnosticData?.fusion?.fusion;
+  const itk = diagnosticData?.itk;
+  if (!fusion && !itk) return null;
+
+  const lignes: string[] = [];
+  if (fusion) {
+    lignes.push(`Texture du sol diagnostiquée : ${fusion.texture_finale || 'inconnue'} (confiance : ${fusion.niveau_confiance_final || 'inconnue'}, sources : ${(fusion.sources_utilisees || []).join(', ') || 'aucune'}).`);
+    if (fusion.divergences?.length > 0) {
+      lignes.push(`Attention : les sources de diagnostic étaient en désaccord (${fusion.divergences.map((d: any) => d.propriete).join(', ')}) — la hiérarchie méthodologique a tranché.`);
+    }
+  }
+  if (itk?.culture_choisie) {
+    lignes.push(`Culture recommandée : ${itk.culture_choisie.nom} (score de compatibilité ${Math.round((itk.culture_choisie.score_compatibilite || 0) * 100)}%).`);
+  }
+  if (itk?.fertilisation) {
+    lignes.push(
+      itk.fertilisation.type_recommandation === 'qualitative'
+        ? `Fertilisation : ${itk.fertilisation.mention}`
+        : `Fertilisation (déficits estimés) : ${JSON.stringify(itk.fertilisation.deficits_kg_ha)}`
+    );
+  }
+  if (itk?.irrigation) {
+    lignes.push(`Irrigation : besoin net ${itk.irrigation.besoin_net_mm}mm/jour, volume net ${itk.irrigation.volume_net_l}L, volume brut ${itk.irrigation.volume_brut_l}L pour ${itk.semis?.surface_m2 || '?'}m².`);
+  }
+  if (itk?.semis) {
+    lignes.push(`Semis : ${itk.semis.n_plants} plants, ${itk.semis.quantite_semences_kg}kg de semences.`);
+  }
+  return lignes.join('\n');
+}
+
 const AIChatPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Diagnostic + ITK réels de la session en cours, transmis par SoilAnalysisFlow.tsx
+  // après un vrai appel API (pas depuis la base de données — voir limitation ci-dessus).
+  const diagnosticData = location?.state?.diagnosticData ?? null;
   const [lang, setLang] = useState<Language | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -481,12 +538,19 @@ const AIChatPage: React.FC = () => {
 
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const resumeDiagnostic = construireResumeDiagnostic(diagnosticData);
+      const systemInstruction = [
+        `Tu es AgriBot Expert. Réponds en ${lang === 'wo' ? 'WOLOF' : 'FRANÇAIS'}. Sois extrêmement précis sur les itinéraires techniques au Sénégal. Support WhatsApp : 77 458 37 79.`,
+        REFERENCES_METHODOLOGIQUES,
+        resumeDiagnostic
+          ? `DIAGNOSTIC RÉEL DE LA PARCELLE ANALYSÉE DANS CETTE SESSION (utilise ces données précises pour répondre, ne donne pas une réponse générique si la question porte sur cette parcelle) :\n${resumeDiagnostic}`
+          : `Aucun diagnostic de parcelle n'a été réalisé dans cette session — si la question suppose une parcelle déjà analysée, précise-le et invite l'utilisateur à faire d'abord une analyse de sol.`,
+      ].join('\n\n');
+
       const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
         contents: [{ role: 'user', parts: [{ text: userText }] }],
-        config: {
-          systemInstruction: `Tu es AgriBot Expert. Réponds en ${lang === 'wo' ? 'WOLOF' : 'FRANÇAIS'}. Sois extrêmement précis sur les itinéraires techniques au Sénégal. Support WhatsApp : 77 458 37 79.`,
-        }
+        config: { systemInstruction }
       });
       setMessages(prev => [...prev, { role: 'model', text: response.text || "", isFinalChoice: true }]);
     } catch (error) {

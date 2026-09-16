@@ -26,6 +26,7 @@ import AcademyPage from './pages/AcademyPage';
 import KnowledgePage from './pages/KnowledgePage';
 import InteractiveMapPage from './pages/InteractiveMapPage';
 import AttendancePage from './pages/AttendancePage';
+import SavoirsFormPage from './pages/SavoirsFormPage';
 
 const { HashRouter, Routes, Route, Link, useLocation, Navigate } = ReactRouterDOM as any;
 const MotionDiv = motion.div as any;
@@ -283,6 +284,9 @@ const App: React.FC = () => {
                   conserve sur disque, non supprime ; a rebrancher sur POST /api/itk plus
                   tard si une UI dediee est necessaire. */}
 
+              {/* BLOC C (squelette savoirs endogenes) : pas encore de lien de menu, page
+                  atteignable directement par URL pour test. */}
+              <Route path="/savoirs-form" element={<SavoirsFormPage />} />
               <Route path="/formations" element={user?.role === 'admin' ? <AdminDashboardPage /> : <Navigate to="/" />} />
             </Routes>
           </main>

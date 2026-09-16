@@ -45,6 +45,10 @@ class Diagnostic(Base):
     phosphore: Mapped[float | None] = mapped_column(Numeric, nullable=True)
     potassium: Mapped[float | None] = mapped_column(Numeric, nullable=True)
     conductivite_electrique: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    # Toujours True quand des valeurs N-P-K viennent du capteur 8-en-1 (voir
+    # agents/capteur_agent.py) : ce sont des indicateurs relatifs bruts, jamais une
+    # dose quantitative validee. Regle de prudence methodologique du memoire (§10.13).
+    npk_indicatif_non_valide: Mapped[bool] = mapped_column(nullable=False, default=True)
     sources_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     niveau_confiance: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

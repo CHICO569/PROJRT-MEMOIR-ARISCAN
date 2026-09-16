@@ -71,12 +71,6 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
     if payload.zone_id is not None:
         soilgrids_texture = (soilgrids_result or {}).get("texture", {})
         npk = (capteur_result or {}).get("npk_indicatif", {})
-        # NOTE — limite de schéma : diagnostics.azote/phosphore/potassium sont des
-        # colonnes numériques simples, sans place pour le flag "indicatif_non_valide"
-        # porté par l'Agent Capteur (capteur_agent.py). On persiste la valeur brute
-        # ici ; le flag de prudence n'est donc PAS conservé en base pour l'instant —
-        # à corriger (colonne booléenne dédiée ?) si l'ITK relit ces valeurs stockées
-        # plus tard pour recalculer une fertilisation quantitative.
         diagnostic = Diagnostic(
             zone_id=payload.zone_id,
             texture_argile=soilgrids_texture.get("argile_pct"),
@@ -87,6 +81,9 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
             phosphore=npk.get("phosphore_mg_kg", {}).get("valeur"),
             potassium=npk.get("potassium_mg_kg", {}).get("valeur"),
             conductivite_electrique=(capteur_result or {}).get("mesures", {}).get("conductivite_electrique_ms_cm"),
+            # Toujours True des que le capteur a fourni des mesures : N-P-K brut,
+            # jamais une dose validee (voir models.py / capteur_agent.py).
+            npk_indicatif_non_valide=capteur_result is not None,
             sources_json={
                 "drone_ia": drone_ia_result,
                 "soilgrids": soilgrids_result,

@@ -331,6 +331,7 @@ const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) =
 // --- ANIMATED ROUTES WITH ANIMATE PRESENCE ---
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
+  const { user } = useAuth();
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>

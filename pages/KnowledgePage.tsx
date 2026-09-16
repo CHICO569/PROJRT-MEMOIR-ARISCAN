@@ -9,6 +9,7 @@ import {
   Trash2 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { GoogleGenAI, Type } from "@google/genai";
 import BackButton from '../components/BackButton';
 
@@ -107,6 +108,7 @@ const LAB_STEPS = [
 ];
 
 const KnowledgePage: React.FC = () => {
+  const navigate = useNavigate();
   const [showForm, setShowForm] = useState(false);
   const [selectedPost, setSelectedPost] = useState<Post | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>('Tous');
@@ -410,7 +412,7 @@ const KnowledgePage: React.FC = () => {
           </div>
           
           <button 
-            onClick={() => setShowForm(true)}
+            onClick={() => navigate('/savoirs-form')}
             className="w-full bg-[#D4A373] p-12 rounded-[55px] text-[#1B4332] shadow-2xl flex flex-col items-start gap-8 hover:scale-[1.02] transition-transform text-left"
           >
              <div className="w-16 h-16 bg-white/30 rounded-3xl flex items-center justify-center"><PlusCircle className="w-10 h-10" /></div>

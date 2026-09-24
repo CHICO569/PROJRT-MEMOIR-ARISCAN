@@ -1,8 +1,8 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   User, Lock, Mail, ShieldCheck, CheckCircle, RefreshCw,
-  Eye, EyeOff, Smartphone, Scan, ShieldAlert, Fingerprint, Sprout,
+  Eye, EyeOff, Smartphone, ShieldAlert, Fingerprint, Sprout,
   HelpCircle, ArrowLeft
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -33,13 +33,7 @@ const AuthPage: React.FC = () => {
 
   const [otpCode, setOtpCode] = useState('');
   const [generatedOtp, setGeneratedOtp] = useState('');
-  const [isBioScanning, setIsBioScanning] = useState(false);
-  const [bioError, setBioError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -54,26 +48,6 @@ const AuthPage: React.FC = () => {
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Force minuscule pour éviter les erreurs de saisie
     setFormData({ ...formData, email: e.target.value.toLowerCase() });
-  };
-
-  // --- GESTION CAMERA ---
-  const startBioCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        streamRef.current = stream;
-      }
-    } catch (err) {
-      setBioError("Accès caméra refusé.");
-    }
-  };
-
-  const stopBioCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
-    }
   };
 
   // --- ENVOI DE L'EMAIL (AVEC DEBUG CONSOLE) ---
@@ -180,49 +154,34 @@ const AuthPage: React.FC = () => {
           return;
         }
         setAuthError(null);
-        setStep(3);
-        startBioCamera();
+        setLoading(true);
+        try {
+          const { error } = await supabase.auth.signUp({
+            email: formData.email,
+            password: formData.password,
+            options: {
+              data: {
+                full_name: formData.name,
+                ine: formData.ine,
+                device_id: getDeviceId(),
+              }
+            }
+          });
+          if (error) throw error;
+          navigate('/');
+        } catch (e: any) {
+          setAuthError("Erreur création compte : " + e.message);
+        } finally {
+          setLoading(false);
+        }
       }
     }
-  };
-
-  // --- BIOMÉTRIE (SIMULÉE) ---
-  const runBiometricScan = async () => {
-    if (!videoRef.current || !canvasRef.current) return;
-    setIsBioScanning(true);
-    setBioError(null);
-
-    setTimeout(async () => {
-      try {
-        stopBioCamera();
-        const { error } = await supabase.auth.signUp({
-          email: formData.email,
-          password: formData.password,
-          options: {
-            data: {
-              full_name: formData.name,
-              ine: formData.ine,
-              device_id: getDeviceId(),
-              kyc_verified: true
-            }
-          }
-        });
-        if (error) throw error;
-        navigate('/');
-      } catch (e: any) {
-        setBioError("Erreur création compte : " + e.message);
-        stopBioCamera();
-      } finally {
-        setIsBioScanning(false);
-      }
-    }, 2000);
   };
 
   return (
     <div className="min-h-screen bg-[#FDFCF8] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 font-sans relative overflow-hidden">
 
       <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-[#2D6A4F] via-[#D4A373] to-[#2D6A4F] z-10" />
-      <canvas ref={canvasRef} className="hidden" />
 
       {/* HEADER */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-8 text-center relative z-0">
@@ -231,8 +190,7 @@ const AuthPage: React.FC = () => {
         </div>
         <h2 className="text-4xl font-black text-gray-900 tracking-tighter uppercase leading-none">
           {authMode === 'reset' ? 'Récupération' :
-            step === 3 ? 'Check Biom.' :
-              authMode === 'login' ? 'Connexion' : 'Inscription'}
+            authMode === 'login' ? 'Connexion' : 'Inscription'}
         </h2>
       </div>
 
@@ -338,24 +296,10 @@ const AuthPage: React.FC = () => {
                 placeholder="• • • • • •"
                 maxLength={6}
               />
-              <button onClick={handleAuthSubmit} className="w-full py-6 rounded-[28px] font-black text-white bg-[#2D6A4F] flex items-center justify-center gap-3">
-                <CheckCircle className="w-6 h-6" /> VALIDER LE CODE
+              <button onClick={handleAuthSubmit} disabled={loading} className="w-full py-6 rounded-[28px] font-black text-white bg-[#2D6A4F] flex items-center justify-center gap-3">
+                {loading ? <RefreshCw className="w-6 h-6 animate-spin" /> : <CheckCircle className="w-6 h-6" />} VALIDER LE CODE
               </button>
               <button onClick={() => setStep(1)} className="text-[9px] font-black uppercase tracking-widest text-gray-400">Modifier l'email</button>
-            </div>
-          )}
-
-          {/* SCAN */}
-          {step === 3 && (
-            <div className="space-y-8 text-center">
-              <div className="relative w-64 h-64 mx-auto rounded-[50px] overflow-hidden border-[6px] border-gray-50 shadow-4xl bg-black">
-                <video ref={videoRef} className="w-full h-full object-cover scale-x-[-1]" autoPlay playsInline muted />
-              </div>
-              {bioError && <p className="text-red-600 text-xs font-bold">{bioError}</p>}
-              <p className="text-[10px] text-gray-400 font-bold uppercase">Analyse biométrique en cours...</p>
-              <button onClick={runBiometricScan} disabled={isBioScanning} className="w-full py-6 rounded-[28px] font-black text-white bg-gray-950 flex items-center justify-center gap-4">
-                <Scan className="w-6 h-6" /> {isBioScanning ? "ANALYSE..." : "VÉRIFIER"}
-              </button>
             </div>
           )}
         </motion.div>

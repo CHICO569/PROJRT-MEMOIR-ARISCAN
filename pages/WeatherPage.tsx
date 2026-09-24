@@ -1,9 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  CloudSun, Thermometer, Droplets, Wind, MapPin, 
+  CloudSun, Droplets, Wind, MapPin,
   AlertTriangle, Info, RefreshCw, 
   Zap, Sparkles, ChevronRight, CloudRain, ArrowLeft
 } from 'lucide-react';
+
+interface DailyForecast {
+  date: string;
+  tempMax: number;
+  weatherCode: number;
+  rainChance: number;
+}
 
 interface WeatherData {
   city: string;
@@ -15,6 +22,10 @@ interface WeatherData {
   condition: string;
   rainChance: number;
   risk: string;
+  // 7 prochains jours (Open-Meteo `daily`) — vide si l'API n'a pas répondu (mockData) :
+  // pas de fausse prévision à 34+i%3 degrés en repli, un tableau vide est honnête et
+  // le rendu du composant gère ce cas explicitement (voir le bloc "Forecast Grid").
+  dailyForecast: DailyForecast[];
 }
 
 // Régions du Sénégal avec leurs coordonnées
@@ -35,6 +46,19 @@ const SENEGAL_REGIONS = [
   { name: "Ziguinchor", lat: 12.5833, lng: -16.2667 }
 ];
 
+// Icône selon le vrai weather_code Open-Meteo (WMO) — utilisée par la grille de
+// prévisions à 7 jours. Mêmes seuils que getWeatherCondition() dans fetchWeatherData
+// (gardés en phase manuellement : pas mutualisés car celui-ci renvoie un composant
+// icône, l'autre une string, et ni l'un ni l'autre n'était exporté jusqu'ici).
+const iconePourCode = (code: number) => {
+  if (code === 0) return CloudSun;
+  if (code <= 3) return CloudSun;
+  if (code <= 48) return CloudSun;
+  if (code <= 67) return CloudRain;
+  if (code <= 82) return CloudRain;
+  return Zap;
+};
+
 export default function WeatherPage() {
   const [loading, setLoading] = useState(true);
   const [weather, setWeather] = useState<WeatherData | null>(null);
@@ -51,9 +75,13 @@ export default function WeatherPage() {
 
       const { lat, lng } = region;
       
-      // Appel à l'API Open-Meteo pour données météo réelles
+      // Appel à l'API Open-Meteo pour données météo réelles. weather_code ajouté au
+      // daily (en plus de current) pour avoir une vraie icône par jour dans la grille
+      // de prévisions — avant, l'icône et la température de chaque jour de la grille
+      // étaient fabriquées (`34 + i%3`, icône selon i%3/i%2) alors que ces vraies
+      // valeurs journalières étaient déjà récupérées ici et simplement jetées.
       const weatherResponse = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto`
       );
       const weatherJson = await weatherResponse.json();
 
@@ -106,6 +134,13 @@ export default function WeatherPage() {
         return "Nord-Ouest";
       };
 
+      const dailyForecast: DailyForecast[] = (weatherJson.daily?.time || []).map((date: string, i: number) => ({
+        date,
+        tempMax: Math.round(weatherJson.daily.temperature_2m_max[i]),
+        weatherCode: weatherJson.daily.weather_code[i],
+        rainChance: weatherJson.daily.precipitation_probability_max[i] || 0,
+      }));
+
       const realData: WeatherData = {
         city: regionName,
         region: getAgriRegion(regionName),
@@ -115,7 +150,8 @@ export default function WeatherPage() {
         windDir: getWindDirection(weatherJson.current.wind_direction_10m),
         condition: getWeatherCondition(weatherJson.current.weather_code),
         rainChance: weatherJson.daily.precipitation_probability_max[0] || 0,
-        risk: getRisk(weatherJson.current.temperature_2m, weatherJson.current.relative_humidity_2m, weatherJson.current.wind_speed_10m)
+        risk: getRisk(weatherJson.current.temperature_2m, weatherJson.current.relative_humidity_2m, weatherJson.current.wind_speed_10m),
+        dailyForecast,
       };
 
       setWeather(realData);
@@ -132,7 +168,10 @@ export default function WeatherPage() {
         windDir: "Variable",
         condition: "Données en cours",
         rainChance: 10,
-        risk: "Évaluation en cours"
+        risk: "Évaluation en cours",
+        // Pas de prévisions inventées : la grille "Forecast" gère un tableau vide en
+        // affichant un message honnête plutôt qu'un faux 34/35/36° en boucle.
+        dailyForecast: [],
       };
       setWeather(mockData);
       generateAgriAdvice(mockData);
@@ -365,22 +404,32 @@ export default function WeatherPage() {
               </div>
             </div>
 
-            {/* Forecast Grid */}
+            {/* Forecast Grid — vraies données Open-Meteo (daily), plus de 34+i%3° fabriqué */}
             <div className="lg:col-span-3 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mt-8">
-              {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((day, i) => (
-                <div 
-                  key={day}
-                  className={`p-8 rounded-[40px] text-center border transition-all hover:scale-105 ${i === 0 ? 'bg-[#2D6A4F] text-white border-[#2D6A4F] shadow-xl' : 'bg-white border-gray-100 text-gray-900 shadow-sm'}`}
-                  style={{ animation: `fadeInUp 0.6s ease-out ${0.3 + (i * 0.05)}s backwards` }}
-                >
-                  <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-4">{day}</p>
-                  <div className="mb-4 flex justify-center">
-                    {i % 3 === 0 ? <CloudSun className="w-8 h-8" /> : i % 2 === 0 ? <CloudRain className="w-8 h-8" /> : <Thermometer className="w-8 h-8" />}
-                  </div>
-                  <p className="text-2xl font-black">{34 + (i % 3)}°</p>
-                  <p className="text-[8px] font-black uppercase tracking-widest opacity-40 mt-2">Prévu</p>
-                </div>
-              ))}
+              {weather?.dailyForecast && weather.dailyForecast.length > 0 ? (
+                weather.dailyForecast.map((jour, i) => {
+                  const Icone = iconePourCode(jour.weatherCode);
+                  const label = new Date(jour.date).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+                  return (
+                    <div
+                      key={jour.date}
+                      className={`p-8 rounded-[40px] text-center border transition-all hover:scale-105 ${i === 0 ? 'bg-[#2D6A4F] text-white border-[#2D6A4F] shadow-xl' : 'bg-white border-gray-100 text-gray-900 shadow-sm'}`}
+                      style={{ animation: `fadeInUp 0.6s ease-out ${0.3 + (i * 0.05)}s backwards` }}
+                    >
+                      <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-4">{label}</p>
+                      <div className="mb-4 flex justify-center">
+                        <Icone className="w-8 h-8" />
+                      </div>
+                      <p className="text-2xl font-black">{jour.tempMax}°</p>
+                      <p className="text-[8px] font-black uppercase tracking-widest opacity-40 mt-2">Prévu</p>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="col-span-full text-center text-xs text-gray-400 font-bold uppercase tracking-widest py-8">
+                  Prévisions à 7 jours indisponibles pour l'instant.
+                </p>
+              )}
             </div>
 
             {/* Action Callouts */}

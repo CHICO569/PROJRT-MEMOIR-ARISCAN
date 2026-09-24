@@ -1,11 +1,10 @@
 import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(() => {
   return {
     server: {
       port: 3001,          // ton port React
@@ -33,10 +32,15 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          // Terrain souvent hors-ligne : on garde l'app shell + assets en cache, et on
+          // Terrain souvent hors-ligne : on garde l'app shell et assets en cache, et on
           // met en cache les reponses SoilGrids/Open-Meteo/Supabase deja vues (network
           // first, avec repli sur le cache si la connexion tombe pendant une mesure).
           globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+          // Le bundle JS principal (non code-splitte, ~3.3MB) depasse la limite par
+          // defaut de Workbox (2MB) et faisait echouer le build de production. Releve
+          // a 5MB en attendant un vrai code-splitting (build.rollupOptions.manualChunks)
+          // - hors scope ici, pas lie au bug corrige dans ce commit.
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/(rest\.soilgrids\.org|api\.open-meteo\.com|.*\.supabase\.co)\/.*/i,
@@ -51,17 +55,30 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-    define: {
-      // Plus de clé en dur ici : la clé doit venir de .env.local (VITE_GEMINI_API_KEY),
-      // jamais d'un secret codé en clair dans un fichier versionné.
-      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || env.VITE_API_KEY || ""),
-      'process.env.VITE_API_KEY': JSON.stringify(env.VITE_API_KEY || env.VITE_GEMINI_API_KEY || ""),
-      '__API_KEY__': JSON.stringify(env.GEMINI_API_KEY || env.VITE_GEMINI_API_KEY || "")
-    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
       }
-    }
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          // Bundle unique de 3.3MB avant ce découpage — tout le monde téléchargeait
+          // TensorFlow.js + Teachable Machine (lourds, utilisés seulement par
+          // l'ancienne page /analyse-sol) même pour visiter la page d'accueil. Isole
+          // les grosses libs tierces dans leurs propres chunks, mis en cache par le
+          // navigateur indépendamment du code applicatif (qui change plus souvent).
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('@tensorflow') || id.includes('@teachablemachine')) return 'vendor-ml';
+            if (id.includes('leaflet')) return 'vendor-leaflet';
+            if (id.includes('framer-motion')) return 'vendor-motion';
+            if (id.includes('@supabase')) return 'vendor-supabase';
+            if (id.includes('react-router') || id.includes('/react/') || id.includes('/react-dom/')) return 'vendor-react';
+            return 'vendor';
+          },
+        },
+      },
+    },
   };
 });

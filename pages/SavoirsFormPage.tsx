@@ -4,7 +4,7 @@ import BackButton from '../components/BackButton';
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx (pas encore de
 // config env dédiée côté frontend, cf. commentaire équivalent là-bas).
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 interface SavoirForm {
   culture: string;

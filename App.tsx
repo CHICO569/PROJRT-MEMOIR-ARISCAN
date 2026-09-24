@@ -4,7 +4,7 @@ import * as ReactRouterDOM from 'react-router-dom';
 import {
   Menu, X, Home, Map as MapIcon,
   User as UserIcon, Key, Lightbulb,
-  Sun, Moon
+  Sun, Moon, Sprout, Bot, CloudSun
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { supabase } from './supabaseClient';
@@ -84,10 +84,17 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
+// Analyse de sol, AgriBot, Météo et Profil existaient en route (App.tsx routes plus
+// bas) mais étaient absents du menu principal — invisibles pour quiconque ne connaît
+// pas l'URL exacte ou ne clique pas sur la bonne carte de la page d'accueil. Ajoutés
+// ici pour que toutes les fonctionnalités principales soient réellement navigables.
 const NAV_LINKS = [
   { name: 'Accueil', path: '/', icon: Home },
+  { name: 'Analyse Sol', path: '/analyse-sol-v2', icon: Sprout },
+  { name: 'AgriBot', path: '/chat', icon: Bot },
   { name: 'Savoirs', path: '/savoirs', icon: Lightbulb },
   { name: 'Carte', path: '/carte', icon: MapIcon },
+  { name: 'Météo', path: '/meteo', icon: CloudSun },
 ];
 
 // --- HEADER ---
@@ -236,10 +243,17 @@ const App: React.FC = () => {
 
     checkSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && session.user) {
         setUser(formatUser(session.user));
-      } else {
+      } else if (event === 'SIGNED_OUT') {
+        // Deconnexion reelle -> vider l'utilisateur. Mais Supabase declenche aussi ce
+        // listener au montage avec event="INITIAL_SESSION" et session=null des qu'aucun
+        // compte n'est connecte - avant cette correction, ce cas ecrasait silencieusement
+        // le demoUser initial (App.tsx:203) par null, laissant l'app dans un etat
+        // incoherent (isDemoMode=true mais user=null) qui rendait ProfilePage.tsx
+        // totalement blanc (if (!user) return null;) sans aucun message. On ne vide
+        // donc plus l'utilisateur que sur une vraie deconnexion.
         setUser(null);
       }
       setLoadingSession(false);

@@ -2,7 +2,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../App';
-import { Clock, Smartphone, MapPin, Shield, LogOut, ChevronRight, User, ShieldCheck, Key, Database, Activity, Fingerprint } from 'lucide-react';
+import { Clock, Smartphone, MapPin, Shield, LogOut, ChevronRight, User, ShieldCheck, Key, Database, Activity } from 'lucide-react';
 import BackButton from '../components/BackButton';
 
 const ProfilePage: React.FC = () => {
@@ -57,30 +57,17 @@ const ProfilePage: React.FC = () => {
 
         {/* Security Dashboard */}
         <div className="flex-grow space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-white p-10 rounded-[50px] shadow-sm border border-gray-100 flex flex-col justify-between group hover:bg-[#081c15] transition-all duration-500">
-              <div className="flex justify-between items-start mb-12">
-                <div className="bg-gray-50 p-6 rounded-3xl group-hover:bg-white/10 transition-colors">
-                  <Fingerprint className="w-10 h-10 text-gray-900 group-hover:text-[#D4A373]" />
-                </div>
-                <div className="bg-green-100 text-green-700 px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest group-hover:bg-green-600 group-hover:text-white">Opérationnel</div>
-              </div>
-              <div>
-                <h3 className="font-black text-2xl uppercase tracking-tighter mb-2 group-hover:text-white">Clés Biométriques</h3>
-                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-relaxed group-hover:text-white/40">Signature faciale enregistrée. Vos transactions sont protégées par détection de vivacité.</p>
-              </div>
-            </div>
-
+          <div className="grid grid-cols-1 gap-8">
             <div className="bg-white p-10 rounded-[50px] shadow-sm border border-gray-100 flex flex-col justify-between group hover:bg-[#7B4B2A] transition-all duration-500">
               <div className="flex justify-between items-start mb-12">
                 <div className="bg-gray-50 p-6 rounded-3xl group-hover:bg-white/10 transition-colors">
                   <Database className="w-10 h-10 text-gray-900 group-hover:text-white" />
                 </div>
-                <div className="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest group-hover:bg-white group-hover:text-[#7B4B2A]">Souverain</div>
+                <div className="bg-blue-100 text-blue-700 px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest group-hover:bg-white group-hover:text-[#7B4B2A]">Hébergement</div>
               </div>
               <div>
-                <h3 className="font-black text-2xl uppercase tracking-tighter mb-2 group-hover:text-white">Souveraineté des Données</h3>
-                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-relaxed group-hover:text-white/40">Vos analyses de sols sont chiffrées sur des serveurs locaux. Zéro partage externe non autorisé.</p>
+                <h3 className="font-black text-2xl uppercase tracking-tighter mb-2 group-hover:text-white">Vos Données</h3>
+                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-relaxed group-hover:text-white/40">Hébergées sur Supabase (PostgreSQL managé), protégées par authentification. Aucun partage à des tiers non autorisés.</p>
               </div>
             </div>
           </div>

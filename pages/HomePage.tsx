@@ -55,8 +55,8 @@ export default function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 lg:auto-rows-[minmax(240px,_auto)]">
           
           {/* 1. ANALYSE SOLS (2x2) */}
-          <Link 
-            to="/analyse-sol"
+          <Link
+            to="/analyse-sol-v2"
             className="md:col-span-2 md:row-span-2 bg-white rounded-[40px] md:rounded-[60px] p-8 md:p-16 flex flex-col justify-between group shadow-[0_4px_30px_rgba(0,0,0,0.02)] hover:shadow-2xl transition-all duration-500 relative border border-gray-50 overflow-hidden"
           >
             <div className="absolute top-[-50px] right-[-50px] opacity-[0.03] group-hover:opacity-[0.07] transition-opacity pointer-events-none">
@@ -77,13 +77,9 @@ export default function HomePage() {
                </p>
             </div>
 
-            <div className="mt-12 flex items-end justify-between relative z-10">
+            <div className="mt-12 flex items-end justify-end relative z-10">
                <div className="w-16 h-16 md:w-24 md:h-24 bg-[#1B4332] rounded-[24px] md:rounded-[40px] flex items-center justify-center text-white group-hover:bg-[#D4A373] group-hover:text-gray-950 transition-all duration-500 shadow-xl group-hover:rotate-12">
                   <ArrowUpRight className="w-8 h-8 md:w-12 md:h-12" />
-               </div>
-               <div className="flex gap-2">
-                  <span className="px-5 py-3 bg-[#F8F9FA] rounded-2xl text-[10px] font-black text-gray-400 uppercase tracking-widest hover:bg-[#1B4332] hover:text-white transition-all cursor-default">Dior</span>
-                  <span className="px-5 py-3 bg-[#F8F9FA] rounded-2xl text-[10px] font-black text-gray-400 uppercase tracking-widest hover:bg-[#1B4332] hover:text-white transition-all cursor-default">Dek</span>
                </div>
             </div>
           </Link>
@@ -142,7 +138,7 @@ export default function HomePage() {
 
         {/* FOOTER */}
         <div className="mt-16 flex flex-wrap gap-12 opacity-30 items-center justify-center md:justify-start">
-           <span className="text-[9px] font-black uppercase tracking-[0.4em] text-gray-900">© 2025 AGRISCAN+</span>
+           <span className="text-[9px] font-black uppercase tracking-[0.4em] text-gray-900">© {new Date().getFullYear()} AGRISCAN+</span>
         </div>
       </div>
 

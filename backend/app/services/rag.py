@@ -6,11 +6,15 @@ Le 3e niveau de connaissance de la méthodologie ("données réelles de la parce
 n'est PAS géré ici : voir services/agribot_contexte.py (refonte 2026-09-24), qui
 construit ce bloc à partir d'une vraie requête SQL, pas d'une recherche documentaire.
 
-Seuil de similarité (2026-09-24) : avant, top-k était toujours renvoyé même si rien
-n'était vraiment pertinent (un corpus RAG "muet" sur le sujet injectait quand même 5
-fragments hors-propos dans le prompt, que le LLM pouvait broder dessus). Filtré
-maintenant par SEUIL_SIMILARITE — mieux vaut un contexte vide (AgriBot dit "je ne
-sais pas") qu'un contexte non pertinent.
+Seuil de similarité (2026-09-24, calibré) : avant, top-k était toujours renvoyé même si
+rien n'était vraiment pertinent. Une première valeur non calibrée (0.75) a été testée
+avec scripts/calibrer_seuil_rag.py sur 20 questions réelles (10 couvertes par le
+corpus, 10 clairement hors corpus — élevage, autres pays/filières) : avec
+mistral-embed, TOUTES les questions hors corpus dépassaient déjà 0.75 (scores réels
+0.76–0.82), donc ce seuil ne filtrait quasiment rien. Les scores mesurés se séparent
+nettement : couvertes 0.8353–0.9178, non couvertes 0.7641–0.8225 — seuil recalibré à
+0.83 (résultats complets dans scripts/resultats_calibration_seuil_rag.md, réutilisable
+pour le mémoire).
 """
 
 from sqlalchemy import select
@@ -19,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import ReferenceInstitutionnelle, SavoirAvecScore, SavoirEndogene
 
 TOP_K_DEFAUT = 5
-SEUIL_SIMILARITE = 0.75
+SEUIL_SIMILARITE = 0.83
 
 
 async def rechercher_savoirs_pertinents(

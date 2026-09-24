@@ -4,9 +4,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models import MessageAgriBot
 from app.schemas import AgriBotChatRequest, AgriBotRepondreRequest
-from app.services.agribot_contexte import recuperer_contexte_parcelle
+from app.services.agribot_contexte import analyser_texte_parcelle, recuperer_contexte_parcelle
 from app.services.agribot_intent import detecter_intention
-from app.services.agribot_postcontrole import nettoyer_markdown, retirer_phrases_suspectes, verifier_chiffres
+from app.services.agribot_postcontrole import (
+    contient_attribution_savoir_local,
+    contient_dose_chiffree,
+    nettoyer_markdown,
+    retirer_phrases_suspectes,
+    verifier_chiffres,
+)
 from app.services.agribot_prompt import construire_prompt_systeme
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
 from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_reponse_chat
@@ -14,17 +20,31 @@ from app.services.rag import rechercher_references_pertinentes, rechercher_savoi
 
 router = APIRouter(prefix="/api/agribot", tags=["agribot"])
 
-# Seuil de confiance "forte" (distinct de rag.py::SEUIL_SIMILARITE, plus permissif à
-# 0.75) — au-delà, on considère qu'une source couvre vraiment le point précis demandé,
-# pas juste le sujet général. Valeur provisoire à affiner avec la calibration réelle
-# (voir scripts/calibrer_seuil_rag.py) ; documentée séparément de SEUIL_SIMILARITE car
-# les deux répondent à des questions différentes ("inclure ce fragment ?" vs "cette
-# réponse est-elle fiable à 100% ?").
+# Seuil de confiance "forte" (distinct de rag.py::SEUIL_SIMILARITE) — au-delà, on
+# considère qu'une source couvre vraiment le point précis demandé, pas juste le sujet
+# général. Valeur calibrée avec scripts/calibrer_seuil_rag.py (0.83) + marge.
 SEUIL_CONFIANCE_FORTE = 0.85
+
+# Ordre de confiance pour le plafonnement (correction 4, revue 2026-09-24 2e passe) :
+# la fiabilité affichée ne doit jamais dépasser la confiance réelle de la donnée de
+# parcelle utilisée — avant, "élevée" était affiché dès qu'une donnée de parcelle
+# existait, même si son propre niveau_confiance (diagnostics.niveau_confiance) était
+# "moyen" ou "faible".
+RANG_CONFIANCE = {"faible": 0, "moyen": 1, "moyenne": 1, "eleve": 2, "élevé": 2, "elevee": 2, "élevée": 2}
 
 MESSAGE_HORS_SUJET = {
     "fr": "Je suis AgriBot, je réponds seulement aux questions agricoles (sol, cultures, fertilisation, irrigation...).",
     "wo": "Maa ngi tontu rekk ci mbiri mbay (suuf, mbay, ndox...).",
+}
+
+MESSAGE_PAS_DE_DIAGNOSTIC = {
+    "fr": "Vous n'avez pas encore de diagnostic enregistré. Lancez une analyse de sol pour que je puisse répondre avec les vraies données de votre parcelle.",
+    "wo": "Amuma diagnostic. Def ba analyse sol bi ngir ma tontu ak xibaar yu wóor ci sa tool.",
+}
+
+MESSAGE_DOSE_NON_VALIDEE = {
+    "fr": "Les valeurs N-P-K de votre parcelle sont indicatives (capteur non calibré), pas une dose validée — je ne peux donc pas vous donner de quantité précise d'engrais. Une analyse de sol complémentaire est nécessaire pour confirmer les besoins réels.",
+    "wo": "Njëriñ N-P-K yi ci sa tool indicative rekk, du dose bu wóor — bu la ma man a jox limu wóor. Analyse sol bu ëpp a war.",
 }
 
 
@@ -48,18 +68,32 @@ def _formater_savoirs(savoirs: list[dict]) -> str | None:
     return "\n\n".join(blocs)
 
 
+async def _est_hors_sujet_llm(question: str) -> bool:
+    """Filet de secours (correction 6, revue 2026-09-24 2e passe) : les mots-clés de
+    agribot_intent.py ne couvrent qu'une liste fixe (football, politique...) — une
+    question hors-sujet formulée autrement (géographie, programmation, calcul...)
+    tombait par défaut sur "agronomie", cherchait dans le RAG, ne trouvait rien, puis
+    affichait "rapprochez-vous d'un technicien agricole" pour une question qui n'a
+    rien d'agricole. Un seul appel Mistral, court, uniquement quand le RAG n'a RIEN
+    trouvé (coût marginal, pas sur chaque message)."""
+
+    try:
+        reponse = await generer_reponse_chat([{
+            "role": "user",
+            "content": f'Cette question porte-t-elle sur l\'agriculture, les sols, les cultures, l\'élevage ou la météo agricole ? Réponds UNIQUEMENT par "oui" ou "non".\nQuestion: {question}',
+        }])
+        return "non" in reponse.strip().lower()[:10]
+    except (ChatIndisponibleError, ChatError):
+        return False  # en cas de doute/panne, ne pas refuser à tort
+
+
 @router.get("/contexte")
 async def get_contexte_rag(
     q: str = Query(..., min_length=1, description="Question posée à AgriBot"),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Retourne les fragments les plus pertinents des 2 corpus RAG (savoirs endogènes
-    + références institutionnelles FAO/ISRA/DAPSA) pour une question donnée. Le
-    frontend (AIChatPage.tsx) appelle cet endpoint AVANT chaque appel Gemini et injecte
-    le résultat dans le system prompt — remplace la string REFERENCES_METHODOLOGIQUES
-    codée en dur et l'absence totale de savoirs endogènes dans AgriBot (méthodologie
-    section 9/11, écart documenté). Ne calcule qu'un seul embedding pour la question,
-    partagé entre les deux recherches (voir services/rag.py)."""
+    + références institutionnelles FAO/ISRA/DAPSA) pour une question donnée."""
 
     try:
         embedding_question = await generer_embedding(q, task_type="RETRIEVAL_QUERY")
@@ -80,13 +114,9 @@ async def get_contexte_rag(
 
 @router.post("/chat")
 async def post_chat(payload: AgriBotChatRequest) -> dict:
-    """Proxy serveur vers Mistral Chat Completions (voir services/mistral_chat.py) —
-    remplace les appels directs api.mistral.ai depuis AIChatPage.tsx et
-    KnowledgePage.tsx qui exposaient MISTRAL_API_KEY dans le bundle JS public
-    (VITE_MISTRAL_API_KEY, lisible par quiconque ouvre l'onglet Réseau du
-    navigateur). Le frontend garde la responsabilité de construire les messages
-    (system prompt, contexte RAG, résumé diagnostic) — cet endpoint ne fait que
-    transmettre la clé server-side."""
+    """Proxy serveur vers Mistral Chat Completions — la clé ne quitte jamais le
+    backend. Utilisé par KnowledgePage.tsx/AdminDashboardPage.tsx (générations JSON
+    sans rapport avec l'orchestration ci-dessous)."""
 
     try:
         reponse = await generer_reponse_chat(
@@ -103,34 +133,62 @@ async def post_chat(payload: AgriBotChatRequest) -> dict:
 
 @router.post("/repondre")
 async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depends(get_db)) -> dict:
-    """Endpoint orchestré (refonte 2026-09-24) — classification d'intention, contexte
-    étiqueté par niveau de connaissance (parcelle/scientifique/savoir local), garde-fou
-    anti-hallucination sur les chiffres, historique court persisté. Remplace la
-    construction du prompt côté frontend (AIChatPage.tsx) — voir le plan
-    playful-wibbling-falcon.md pour le détail des écarts assumés par rapport à
-    l'architecture originale proposée."""
+    """Endpoint orchestré (refonte 2026-09-24, corrigé après 2 revues) — classification
+    d'intention, contexte étiqueté par niveau de connaissance, garde-fous
+    déterministes (voir agribot_postcontrole.py) en plus des consignes de prompt,
+    parce que ministral-8b-latest ne les suit pas de façon fiable à 100% (vérifié sur
+    le Markdown, le conseil non sourcé, et surtout sur la règle de prudence N-P-K —
+    un bug critique où une dose chiffrée était donnée malgré une fertilisation non
+    validée)."""
 
-    intention = detecter_intention(payload.question)
+    a_contexte_disponible = bool(payload.resume_session or payload.user_id)
+    intention = detecter_intention(payload.question, a_contexte_disponible)
 
     if intention == "hors_sujet":
         return {
             "reponse": MESSAGE_HORS_SUJET[payload.langue],
-            "sources": [],
-            "intention": intention,
-            "fiabilite": None,
+            "sources": [], "intention": intention, "fiabilite": None,
         }
 
     blocs: list[str] = []
     a_contexte_parcelle = False
+    fertilisation_validee = True
+    niveau_confiance_parcelle: str | None = None
 
-    if intention == "parcelle" and payload.resume_session:
-        blocs.append(f"[DONNÉES_PARCELLE] (analysée dans cette session)\n{payload.resume_session}")
-        a_contexte_parcelle = True
-    elif intention == "parcelle" and payload.user_id:
-        contexte_parcelle = await recuperer_contexte_parcelle(db, payload.user_id)
-        if contexte_parcelle:
-            blocs.append(contexte_parcelle)
+    # Corrigé après re-test (2026-09-24, 3e passe) : le garde-fou "pas de dose
+    # chiffrée" ne doit PAS dépendre de la classification d'intention — bug réel
+    # trouvé : "Quelle dose exacte d'engrais dois-je mettre ?" (sans le mot
+    # "parcelle") tombait en intention "agronomie", donc les infos de parcelle
+    # n'étaient jamais récupérées et le garde-fou ne pouvait pas s'appliquer, alors
+    # que la question portait clairement sur l'engrais de CET utilisateur. Les
+    # signaux fertilisation_validee/niveau_confiance_parcelle sont donc calculés dès
+    # qu'un resume_session ou un user_id existe, indépendamment de l'intention — seule
+    # l'INJECTION du bloc [DONNÉES_PARCELLE] dans le prompt reste réservée à
+    # l'intention "parcelle" (pour ne pas polluer les questions agronomiques
+    # générales avec des données de parcelle hors sujet).
+    infos_parcelle: dict | None = None
+    if payload.resume_session:
+        infos_parcelle = analyser_texte_parcelle(payload.resume_session)
+    elif payload.user_id:
+        infos_parcelle = await recuperer_contexte_parcelle(db, payload.user_id)
+
+    if infos_parcelle:
+        fertilisation_validee = infos_parcelle["fertilisation_validee"]
+        niveau_confiance_parcelle = infos_parcelle["niveau_confiance"]
+        if intention == "parcelle":
+            blocs.append(infos_parcelle["texte"])
             a_contexte_parcelle = True
+
+    # Correction 7 (revue 2026-09-24 2e passe) : intention "parcelle" mais aucune
+    # donnée trouvée (ni session, ni compte avec diagnostic) — avant, on envoyait quand
+    # même la question au modèle avec un contexte vide et on espérait qu'il refuse
+    # correctement (rule 1a du prompt) ; pas fiable à 100%, court-circuit déterministe
+    # comme pour hors_sujet.
+    if intention == "parcelle" and not a_contexte_parcelle:
+        return {
+            "reponse": MESSAGE_PAS_DE_DIAGNOSTIC[payload.langue],
+            "sources": [], "intention": intention, "fiabilite": None,
+        }
 
     references: list[dict] = []
     savoirs: list[dict] = []
@@ -147,6 +205,11 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
 
     contexte_complet = "\n\n".join(b for b in blocs if b)
     if not contexte_complet and intention != "parcelle":
+        if await _est_hors_sujet_llm(payload.question):
+            return {
+                "reponse": MESSAGE_HORS_SUJET[payload.langue],
+                "sources": [], "intention": "hors_sujet", "fiabilite": None,
+            }
         message = (
             "Je n'ai pas d'information fiable sur ce point. Rapprochez-vous d'un technicien agricole."
             if payload.langue == "fr"
@@ -167,12 +230,11 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     except ChatError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    # Garde-fou anti-hallucination : une seule tentative de régénération, jamais
-    # d'échec dur pour l'utilisateur (voir agribot_postcontrole.py). La consigne précise
-    # "ne fais AUCUNE référence à cette correction" évite un artefact réel observé en
-    # test : sans elle, le modèle ouvrait sa réponse par "Vous avez raison, je me suis
-    # écarté du contexte" — une phrase qui n'a aucun sens pour l'utilisateur final, qui
-    # ne voit jamais le message de correction intermédiaire.
+    # Garde-fou anti-hallucination sur les chiffres : une tentative de régénération
+    # (consigne explicite de ne pas faire référence à la correction précédente, sinon
+    # le modèle ouvre parfois par "Vous avez raison, je me suis écarté du contexte" —
+    # incompréhensible pour l'utilisateur final qui ne voit jamais le message
+    # intermédiaire), puis repli sûr si des chiffres suspects persistent.
     if verifier_chiffres(reponse, contexte_complet):
         messages.append({"role": "assistant", "content": reponse})
         messages.append({
@@ -181,16 +243,42 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         })
         try:
             reponse_corrigee = await generer_reponse_chat(messages)
-            if verifier_chiffres(reponse_corrigee, contexte_complet):
-                # Encore des chiffres suspects après la régénération : repli sûr, on
-                # retire les phrases contenant un chiffre absent du contexte plutôt que
-                # de renvoyer une réponse potentiellement encore fausse (voir
-                # agribot_postcontrole.py::retirer_phrases_suspectes).
-                reponse = retirer_phrases_suspectes(reponse_corrigee, contexte_complet)
-            else:
-                reponse = reponse_corrigee
+            reponse = (
+                retirer_phrases_suspectes(reponse_corrigee, contexte_complet)
+                if verifier_chiffres(reponse_corrigee, contexte_complet)
+                else reponse_corrigee
+            )
         except (ChatIndisponibleError, ChatError):
             pass  # on garde la première réponse plutôt que d'échouer
+
+    # CRITIQUE 1 (revue 2026-09-24, corrigé une 2e fois après re-test) : la
+    # fertilisation de la parcelle n'est pas validée -> AUCUNE dose chiffrée ne doit
+    # sortir, quoi que le modèle ait écrit (vérifié en test que la consigne de prompt
+    # seule ne suffit pas : une dose de 150 kg d'urée avait été donnée avec une fausse
+    # conversion "= 150 kg N"). PAS conditionné à intention=="parcelle" (voir plus
+    # haut) : "Quelle dose exacte d'engrais dois-je mettre ?" sans le mot "parcelle"
+    # tombait en intention "agronomie" et échappait totalement au garde-fou lors du
+    # premier correctif. Filet déterministe : si une dose apparaît quand même, la
+    # réponse entière est remplacée par un refus honnête plutôt que de risquer d'en
+    # laisser passer une partie (contrairement à retirer_phrases_suspectes, ici on ne
+    # garde AUCUN fragment — le risque méthodologique est trop grave pour un risque
+    # résiduel).
+    dose_bloquee = not fertilisation_validee and contient_dose_chiffree(reponse)
+    if dose_bloquee:
+        reponse = MESSAGE_DOSE_NON_VALIDEE[payload.langue]
+
+    # CRITIQUE 2 : aucune source [SAVOIR_LOCAL] réellement récupérée -> toute
+    # attribution à un "savoir local"/"les anciens"/"la tradition" est fabriquée.
+    # Remplacement complet (même logique que dose_bloquee ci-dessus, pas un simple
+    # avertissement collé devant) : préfixer la réponse sans retirer l'affirmation
+    # fabriquée laisserait quand même passer l'invention au lecteur.
+    attribution_fabriquee = not dose_bloquee and not savoirs and contient_attribution_savoir_local(reponse)
+    if attribution_fabriquee:
+        reponse = (
+            "Je n'ai pas de savoir local enregistré sur ce sujet précis."
+            if payload.langue == "fr"
+            else "Amuma xam-xam yu réew ci mbir mii."
+        )
 
     reponse = nettoyer_markdown(reponse)
 
@@ -199,6 +287,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     ] + [
         {"source": f"savoir local ({s['score_votes']} votes)", "niveau": "savoir_local"} for s in savoirs
     ]
+
     if a_contexte_parcelle:
         fiabilite = "elevee"
     elif references or savoirs:
@@ -206,17 +295,19 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     else:
         fiabilite = "faible"
 
-    # Correction 2026-09-24 (revue) : le prompt (règle 1b) autorise un conseil général
-    # non issu du CONTEXTE seulement s'il est explicitement préfixé "Conseil général
-    # non sourcé :" — détecté ici pour forcer la fiabilité à "faible" quoi qu'il arrive.
-    # Mais vérifié en test que le modèle (ministral-8b-latest) ne suit pas cette
-    # consigne de façon fiable (cas réel du Striga : réponse générale donnée sans le
-    # préfixe demandé). Filet déterministe en plus de la consigne de prompt, sur le
-    # même principe que nettoyer_markdown : si la meilleure similarité RAG retenue est
-    # sous SEUIL_CONFIANCE_FORTE, le contexte "couvre" la question au sens large
-    # (SEUIL_SIMILARITE) mais pas forcément le point précis demandé — on force la
-    # fiabilité à "faible" et on ajoute nous-mêmes l'avertissement si le modèle ne l'a
-    # pas déjà fait, plutôt que de compter uniquement sur son obéissance au prompt.
+    # Correction 4 : la fiabilité ne doit jamais dépasser la confiance réelle de la
+    # donnée de parcelle utilisée (diagnostics.niveau_confiance) — avant, "élevée"
+    # était affiché même quand la texture n'était connue qu'avec une confiance
+    # "moyenne". Plafonnement par rang (0=faible, 1=moyenne, 2=élevée), pas par
+    # remplacement direct de la chaîne (les deux champs n'utilisent pas le même
+    # vocabulaire : "moyen" côté diagnostic, "moyenne" côté fiabilité affichée).
+    LABEL_PAR_RANG = {0: "faible", 1: "moyenne", 2: "elevee"}
+    if a_contexte_parcelle and niveau_confiance_parcelle:
+        rang_parcelle = RANG_CONFIANCE.get(niveau_confiance_parcelle.lower())
+        rang_actuel = RANG_CONFIANCE.get(fiabilite)
+        if rang_parcelle is not None and rang_actuel is not None and rang_parcelle < rang_actuel:
+            fiabilite = LABEL_PAR_RANG[rang_parcelle]
+
     if "conseil général non sourcé" in reponse.lower():
         fiabilite = "faible"
     elif intention != "parcelle":
@@ -224,6 +315,9 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         if 0 < meilleure_similarite < SEUIL_CONFIANCE_FORTE:
             fiabilite = "faible"
             reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
+
+    if dose_bloquee or attribution_fabriquee:
+        fiabilite = "faible"
 
     if payload.user_id:
         db.add_all([

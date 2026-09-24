@@ -53,3 +53,51 @@ def retirer_phrases_suspectes(reponse: str, contexte: str) -> str:
     ]
     resultat = " ".join(phrases_gardees).strip()
     return resultat or "Je n'ai pas d'information fiable et vérifiable sur ce point précis — rapprochez-vous d'un technicien agricole."
+
+
+# Bugs critiques trouvés en revue (2026-09-24, 2e passe) — le prompt seul ne suffisait
+# pas (déjà observé sur le Markdown et le conseil non sourcé) : deux garde-fous
+# déterministes de plus, appliqués côté backend dans agribot.py.
+
+_MOTIF_DOSE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:kg|g|t)\b", re.IGNORECASE)
+_MOTS_FERTILISATION = (
+    "engrais", "urée", "uree", "dap", "npk", "n-p-k", "azote", "phosphore", "potassium",
+    "kcl", "fertilisant", "fumure", "fertilisation",
+)
+
+
+def contient_dose_chiffree(texte: str) -> bool:
+    """Détecte une quantité chiffrée avec unité de masse (kg/g/t) PRÈS d'un mot lié à
+    la fertilisation — utilisé quand la fertilisation de la parcelle n'est PAS validée
+    (agribot_contexte.py) : dans ce cas AUCUNE dose chiffrée ne doit jamais apparaître.
+    Bug réel trouvé en test : "150 kg d'urée" donné comme dose de LA parcelle alors que
+    le contexte disait explicitement "non validée", avec en plus une conversion unité
+    inventée (150 kg d'urée présenté comme "150 kg N", faux — l'urée est ~46% N).
+
+    Nécessite un mot de fertilisation à proximité (même phrase) — sinon un vrai bug
+    a été trouvé en testant CETTE correction : la quantité de semences ("39.22 kg de
+    semences", une donnée légitime, sans rapport avec la fertilisation) était bloquée
+    à tort par un simple motif "nombre + kg" trop large."""
+
+    for phrase in re.split(r"(?<=[.!?])\s+", texte):
+        if _MOTIF_DOSE.search(phrase) and any(m in phrase.lower() for m in _MOTS_FERTILISATION):
+            return True
+    return False
+
+
+_MOTS_SAVOIR_LOCAL = (
+    "savoir local", "savoir endogène", "savoirs locaux", "savoirs endogènes",
+    "pratique locale", "pratiques locales", "producteurs rapportent", "producteurs disent",
+    "les anciens", "la tradition", "traditionnellement", "selon les producteurs",
+)
+
+
+def contient_attribution_savoir_local(texte: str) -> bool:
+    """Détecte une attribution à un "savoir local"/"les anciens"/"la tradition" —
+    utilisé quand AUCUNE source [SAVOIR_LOCAL] n'a réellement été récupérée par le RAG
+    (savoirs_endogenes est vide aujourd'hui, en attente d'un vrai import). Bug réel
+    trouvé en test : AgriBot affirmait "pratiques rapportées par des producteurs" sans
+    qu'aucun savoir local n'ait été retrouvé pour la question — entièrement inventé."""
+
+    texte_bas = texte.lower()
+    return any(m in texte_bas for m in _MOTS_SAVOIR_LOCAL)

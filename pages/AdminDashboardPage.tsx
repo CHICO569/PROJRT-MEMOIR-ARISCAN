@@ -11,7 +11,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import BackButton from '../components/BackButton';
 import { AcademyVideo } from '../types';
 import { useAuth } from '../App';
-import { GoogleGenAI, Type } from "@google/genai";
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 const { useLocation } = ReactRouterDOM as any;
 const MotionDiv = motion.div as any;
@@ -85,33 +86,27 @@ const AcademyPage: React.FC = () => {
     setAiCourse(null);
     
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || "" });
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-pro-preview',
-        contents: `Génère une Masterclass d'agriculture futuriste pour : "${query}". Focus sur les technologies disruptives et le profit élevé. Structure JSON : Titre, Résumé, 4 Objectifs, 3 Sections détaillées (200 mots chacune), 1 Conseil de 'Génie du Champ'.`,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              summary: { type: Type.STRING },
-              learningObjectives: { type: Type.ARRAY, items: { type: Type.STRING } },
-              sections: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: { subtitle: { type: Type.STRING }, content: { type: Type.STRING } }
-                }
-              },
-              practicalTip: { type: Type.STRING },
-              difficulty: { type: Type.STRING }
-            },
-            required: ["title", "summary", "sections", "practicalTip", "difficulty"]
-          }
-        }
+      // Génération via le backend (POST /api/agribot/chat, Mistral) depuis le
+      // 2026-09-20 — l'appel Gemini direct depuis le navigateur est mort (compte
+      // banni côté API Generative Language) ET exposait de toute façon une clé en
+      // clair dans le bundle JS public. Mistral n'a pas d'équivalent au
+      // responseSchema strict de Gemini : la forme JSON attendue est décrite dans
+      // le prompt (même pattern que KnowledgePage.tsx::askAgriBot), avec
+      // json_object pour forcer un JSON valide.
+      const response = await fetch(`${API_BASE_URL}/api/agribot/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{
+            role: 'user',
+            content: `Génère une Masterclass d'agriculture futuriste pour : "${query}". Focus sur les technologies disruptives et le profit élevé. Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, avec exactement ces clés : title (string), summary (string), learningObjectives (tableau de 4 strings), sections (tableau de 3 objets {subtitle, content} d'environ 200 mots chacun), practicalTip (string, un conseil de "Génie du Champ"), difficulty (string : "Débutant", "Intermédiaire" ou "Expert").`,
+          }],
+          json_object: true,
+        }),
       });
-      setAiCourse(JSON.parse(response.text || "{}"));
+      if (!response.ok) throw new Error(`Backend AgriBot HTTP ${response.status}`);
+      const payload = await response.json();
+      setAiCourse(JSON.parse(payload?.reponse || "{}"));
     } catch (e) {
       alert("Erreur AgriBot : Impossible de générer le contenu.");
     } finally {

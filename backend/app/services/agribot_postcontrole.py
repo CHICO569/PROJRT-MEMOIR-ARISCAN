@@ -33,3 +33,23 @@ def verifier_chiffres(reponse: str, contexte: str) -> list[str]:
     """Retourne les nombres présents dans `reponse` mais absents de `contexte`."""
 
     return sorted(extraire_nombres(reponse) - extraire_nombres(contexte))
+
+
+def retirer_phrases_suspectes(reponse: str, contexte: str) -> str:
+    """Repli sûr (correction demandée après revue, 2026-09-24) : si un chiffre inventé
+    persiste même après la tentative de régénération de agribot.py, on ne renvoie plus
+    la réponse telle quelle — on retire précisément les phrases qui contiennent un
+    chiffre absent du contexte, plutôt que de risquer de transmettre une donnée
+    inventée à un producteur. Une phrase entièrement retirée peut laisser une réponse
+    plus courte, voire vide ; l'appelant doit gérer ce dernier cas (voir agribot.py)."""
+
+    nombres_contexte = extraire_nombres(contexte)
+    # Découpage simple par phrase : suffisant pour du texte déjà nettoyé du Markdown
+    # (nettoyer_markdown tourne après ce garde-fou, mais les phrases restent des
+    # phrases avec ou sans Markdown).
+    phrases = re.split(r"(?<=[.!?])\s+", reponse)
+    phrases_gardees = [
+        p for p in phrases if not (extraire_nombres(p) - nombres_contexte)
+    ]
+    resultat = " ".join(phrases_gardees).strip()
+    return resultat or "Je n'ai pas d'information fiable et vérifiable sur ce point précis — rapprochez-vous d'un technicien agricole."

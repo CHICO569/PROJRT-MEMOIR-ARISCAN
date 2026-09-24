@@ -6,13 +6,21 @@ from app.models import MessageAgriBot
 from app.schemas import AgriBotChatRequest, AgriBotRepondreRequest
 from app.services.agribot_contexte import recuperer_contexte_parcelle
 from app.services.agribot_intent import detecter_intention
-from app.services.agribot_postcontrole import nettoyer_markdown, verifier_chiffres
+from app.services.agribot_postcontrole import nettoyer_markdown, retirer_phrases_suspectes, verifier_chiffres
 from app.services.agribot_prompt import construire_prompt_systeme
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
 from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_reponse_chat
 from app.services.rag import rechercher_references_pertinentes, rechercher_savoirs_pertinents
 
 router = APIRouter(prefix="/api/agribot", tags=["agribot"])
+
+# Seuil de confiance "forte" (distinct de rag.py::SEUIL_SIMILARITE, plus permissif à
+# 0.75) — au-delà, on considère qu'une source couvre vraiment le point précis demandé,
+# pas juste le sujet général. Valeur provisoire à affiner avec la calibration réelle
+# (voir scripts/calibrer_seuil_rag.py) ; documentée séparément de SEUIL_SIMILARITE car
+# les deux répondent à des questions différentes ("inclure ce fragment ?" vs "cette
+# réponse est-elle fiable à 100% ?").
+SEUIL_CONFIANCE_FORTE = 0.85
 
 MESSAGE_HORS_SUJET = {
     "fr": "Je suis AgriBot, je réponds seulement aux questions agricoles (sol, cultures, fertilisation, irrigation...).",
@@ -160,15 +168,27 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     # Garde-fou anti-hallucination : une seule tentative de régénération, jamais
-    # d'échec dur pour l'utilisateur (voir agribot_postcontrole.py).
+    # d'échec dur pour l'utilisateur (voir agribot_postcontrole.py). La consigne précise
+    # "ne fais AUCUNE référence à cette correction" évite un artefact réel observé en
+    # test : sans elle, le modèle ouvrait sa réponse par "Vous avez raison, je me suis
+    # écarté du contexte" — une phrase qui n'a aucun sens pour l'utilisateur final, qui
+    # ne voit jamais le message de correction intermédiaire.
     if verifier_chiffres(reponse, contexte_complet):
         messages.append({"role": "assistant", "content": reponse})
         messages.append({
             "role": "user",
-            "content": "Certains chiffres de ta réponse précédente ne semblent pas venir du contexte fourni. Réécris ta réponse en ne citant que des chiffres présents dans le CONTEXTE ci-dessus.",
+            "content": "Certains chiffres de ta réponse précédente ne semblent pas venir du contexte fourni. Écris une NOUVELLE réponse complète et autonome, sans faire référence à cette correction ni à la réponse précédente, en ne citant que des chiffres présents dans le CONTEXTE ci-dessus.",
         })
         try:
-            reponse = await generer_reponse_chat(messages)
+            reponse_corrigee = await generer_reponse_chat(messages)
+            if verifier_chiffres(reponse_corrigee, contexte_complet):
+                # Encore des chiffres suspects après la régénération : repli sûr, on
+                # retire les phrases contenant un chiffre absent du contexte plutôt que
+                # de renvoyer une réponse potentiellement encore fausse (voir
+                # agribot_postcontrole.py::retirer_phrases_suspectes).
+                reponse = retirer_phrases_suspectes(reponse_corrigee, contexte_complet)
+            else:
+                reponse = reponse_corrigee
         except (ChatIndisponibleError, ChatError):
             pass  # on garde la première réponse plutôt que d'échouer
 
@@ -185,6 +205,25 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         fiabilite = "moyenne"
     else:
         fiabilite = "faible"
+
+    # Correction 2026-09-24 (revue) : le prompt (règle 1b) autorise un conseil général
+    # non issu du CONTEXTE seulement s'il est explicitement préfixé "Conseil général
+    # non sourcé :" — détecté ici pour forcer la fiabilité à "faible" quoi qu'il arrive.
+    # Mais vérifié en test que le modèle (ministral-8b-latest) ne suit pas cette
+    # consigne de façon fiable (cas réel du Striga : réponse générale donnée sans le
+    # préfixe demandé). Filet déterministe en plus de la consigne de prompt, sur le
+    # même principe que nettoyer_markdown : si la meilleure similarité RAG retenue est
+    # sous SEUIL_CONFIANCE_FORTE, le contexte "couvre" la question au sens large
+    # (SEUIL_SIMILARITE) mais pas forcément le point précis demandé — on force la
+    # fiabilité à "faible" et on ajoute nous-mêmes l'avertissement si le modèle ne l'a
+    # pas déjà fait, plutôt que de compter uniquement sur son obéissance au prompt.
+    if "conseil général non sourcé" in reponse.lower():
+        fiabilite = "faible"
+    elif intention != "parcelle":
+        meilleure_similarite = max([r["similarite"] for r in references] + [s["similarite"] for s in savoirs], default=0.0)
+        if 0 < meilleure_similarite < SEUIL_CONFIANCE_FORTE:
+            fiabilite = "faible"
+            reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
 
     if payload.user_id:
         db.add_all([

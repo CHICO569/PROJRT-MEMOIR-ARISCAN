@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import BackButton from '../components/BackButton';
-import { 
-  CheckCircle2, Camera, RefreshCw, MapPin, Plane, Cpu, Zap, 
-  FileText, AlertTriangle, Sprout, Microscope, ChevronRight, 
-  Smartphone, Bot, Database, Sparkles, Info, Play, Pause, 
-  Square, FileSpreadsheet, Eye, ArrowLeft, Download
+import {
+  CheckCircle2, Camera, RefreshCw, MapPin, Plane, Cpu, Zap,
+  FileText, AlertTriangle, Sprout, Microscope,
+  Smartphone, Bot, Database, Info, Play, Pause,
+  Square, FileSpreadsheet, Eye, ArrowLeft
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../App';
 
 const MotionDiv = motion.div as any;
 const MotionButton = motion.button as any;
@@ -15,7 +16,7 @@ const MotionButton = motion.button as any;
 // URL du backend FastAPI. En dur pour l'instant (pas de couche de config env
 // dédiée côté frontend) — à déplacer vers une variable d'environnement Vite
 // (VITE_API_BASE_URL) quand le backend sera déployé au-delà de localhost.
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 // Coordonnées de repli si la géolocalisation navigateur est refusée/indisponible —
 // centre approximatif du bassin arachidier (Kaolack-Saloum), déjà utilisé comme point
@@ -52,13 +53,15 @@ const GRID_ZONES = [
 
 const SoilAnalysisFlow: React.FC = () => {
   const navigate = useNavigate();
+  const { user, isDemoMode } = useAuth();
 
   // Unified state machine
   const [step, setStep] = useState<
     | 'entry' 
     | 'history'
     | 'small-photos' 
-    | 'small-sensor' 
+    | 'small-sensor'
+    | 'small-pedologie'
     | 'small-loading'
     | 'small-result'
     | 'small-anomaly'
@@ -87,9 +90,25 @@ const SoilAnalysisFlow: React.FC = () => {
   // tard (changerait l'ordre des étapes, hors périmètre de cette tâche).
   const [textureManuelle, setTextureManuelle] = useState<'sableux' | 'limoneux' | 'argileux' | 'sablo-argileux'>('sableux');
   const [surfaceM2, setSurfaceM2] = useState('500');
+  // 4 tests pédologiques complémentaires à la texture (méthodologie section 4.4) —
+  // tous optionnels ("si l'utilisateur décide de le faire") : l'Agent Pédologique
+  // (pedologique_agent.py) ne plante jamais sur un champ manquant, il baisse juste
+  // niveau_confiance. undefined/'' = test non fait, pas envoyé à l'API.
+  const [sedimentationPct, setSedimentationPct] = useState('');
+  const [infiltrationMmH, setInfiltrationMmH] = useState('');
+  const [ressuyage, setRessuyage] = useState<'rapide' | 'moyen' | 'lent' | ''>('');
+  const [couleurSol, setCouleurSol] = useState('');
   // Résultat réel combiné (fusion + ITK), remplace les données fictives de small-result/small-anomaly.
   const [diagnosticData, setDiagnosticData] = useState<any>(null);
   const [erreurDiagnostic, setErreurDiagnostic] = useState<string | null>(null);
+
+  // "Mon dernier diagnostic" (step 'history') : vrai dernier diagnostic+ITK de
+  // l'utilisateur, via GET /api/historique/dernier-diagnostic — remplace l'ancien
+  // "Jumeau Numérique" 100% fictif (fausses dates, faux rendements "2.8 t/ha" jamais
+  // saisis nulle part). null = pas encore chargé, {trouve: false} = chargé, rien
+  // trouvé (l'endpoint distingue explicitement les deux, voir historique.py).
+  const [dernierDiagnostic, setDernierDiagnostic] = useState<any>(null);
+  const [chargementHistorique, setChargementHistorique] = useState(false);
 
   // Labo de poche variables
   const [laboTests, setLaboTests] = useState({ test1: '', test2: '', test3: '', test4: '' });
@@ -142,6 +161,20 @@ const SoilAnalysisFlow: React.FC = () => {
     return () => clearInterval(t);
   }, [step]);
 
+  // Charge le vrai dernier diagnostic à l'entrée dans le step 'history' (pas au
+  // montage du composant : évite un appel réseau inutile pour qui ne clique jamais
+  // sur "Mon dernier diagnostic"). Re-fetch à chaque fois qu'on revient sur ce step
+  // plutôt que de mettre en cache, pour refléter une analyse qu'on vient de faire.
+  useEffect(() => {
+    if (step !== 'history' || !user) return;
+    setChargementHistorique(true);
+    fetch(`${API_BASE_URL}/api/historique/dernier-diagnostic?user_id=${user.id}`)
+      .then((r) => r.json())
+      .then((data) => setDernierDiagnostic(data))
+      .catch(() => setDernierDiagnostic({ trouve: false }))
+      .finally(() => setChargementHistorique(false));
+  }, [step, user]);
+
   // Récupère la position réelle de l'appareil (navigator.geolocation) avec un délai
   // de 8s et un repli sur des coordonnées fixes du bassin arachidier si refusée,
   // indisponible ou trop lente — pour que le flow reste utilisable même sans GPS
@@ -177,6 +210,51 @@ const SoilAnalysisFlow: React.FC = () => {
 
     try {
       const { lat, lon } = await obtenirPosition();
+      const surfaceValide = parseFloat(surfaceM2) || 500;
+
+      // Persistance (méthodologie section 11 : AgriBot doit pouvoir retrouver le
+      // diagnostic d'une analyse passée, pas seulement celui de la session en cours) —
+      // uniquement si un vrai utilisateur est connecté (`persistanceActive`, voir plus
+      // haut). Sans ça, `user_id` serait soit absent, soit un id Mode Démo (ex.
+      // "demo-1") qui n'est pas un UUID valide côté Supabase et ferait échouer
+      // l'insertion. Section 6.1 (petite parcelle) : une seule zone homogène,
+      // mono-zone — le vrai zonage multi-zones (section 6.2) attend l'Agent Drone/IA
+      // réel.
+      let zoneId: string | undefined;
+
+      if (persistanceActive) {
+        const parcelleResponse = await fetch(`${API_BASE_URL}/api/parcelles`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nom: `Parcelle du ${new Date().toLocaleDateString('fr-FR')}`,
+            lat,
+            lon,
+            surface_m2: surfaceValide,
+            user_id: user!.id,
+          }),
+        });
+        if (!parcelleResponse.ok) {
+          throw new Error(`La création de la parcelle a échoué (HTTP ${parcelleResponse.status})`);
+        }
+        const parcelleData = await parcelleResponse.json();
+
+        const zoneResponse = await fetch(`${API_BASE_URL}/api/parcelles/zones`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            parcelle_id: parcelleData.id,
+            numero_zone: 1,
+            point_mesure_lat: lat,
+            point_mesure_lon: lon,
+          }),
+        });
+        if (!zoneResponse.ok) {
+          throw new Error(`La création de la zone a échoué (HTTP ${zoneResponse.status})`);
+        }
+        const zoneData = await zoneResponse.json();
+        zoneId = zoneData.id;
+      }
 
       const fusionResponse = await fetch(`${API_BASE_URL}/api/diagnostic/fusion`, {
         method: 'POST',
@@ -184,7 +262,16 @@ const SoilAnalysisFlow: React.FC = () => {
         body: JSON.stringify({
           lat,
           lon,
-          test_pedologique: { texture_manuelle: textureManuelle },
+          test_pedologique: {
+            texture_manuelle: textureManuelle,
+            // 4 tests optionnels (section 4.4) : omis (undefined) si non renseignés,
+            // plutôt qu'envoyer une valeur vide/0 qui serait interprétée comme une
+            // vraie mesure par l'Agent Pédologique.
+            sedimentation_pct: sedimentationPct ? parseFloat(sedimentationPct) : undefined,
+            infiltration_mm_h: infiltrationMmH ? parseFloat(infiltrationMmH) : undefined,
+            ressuyage: ressuyage || undefined,
+            couleur_sol: couleurSol || undefined,
+          },
           mesures_capteur: {
             ph: parseFloat(manual.ph) || null,
             humidite_pct: parseFloat(manual.humidity) || null,
@@ -193,6 +280,7 @@ const SoilAnalysisFlow: React.FC = () => {
             potassium_mg_kg: parseFloat(manual.k) || null,
             conductivite_electrique_ms_cm: parseFloat(manual.cond) || null,
           },
+          zone_id: zoneId,
         }),
       });
 
@@ -201,7 +289,6 @@ const SoilAnalysisFlow: React.FC = () => {
       }
       const fusionData = await fusionResponse.json();
 
-      const surfaceValide = parseFloat(surfaceM2) || 500;
       const itkResponse = await fetch(`${API_BASE_URL}/api/itk`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -217,6 +304,8 @@ const SoilAnalysisFlow: React.FC = () => {
           ph: fusionData.capteur?.mesures?.ph ?? fusionData.soilgrids?.ph ?? null,
           niveau_confiance_diagnostic: fusionData.fusion?.niveau_confiance_final ?? 'faible',
           npk_disponible: fusionData.capteur?.npk_indicatif ?? null,
+          zone_id: zoneId,
+          diagnostic_id: persistanceActive ? fusionData.diagnostic_id : undefined,
         }),
       });
 
@@ -267,6 +356,10 @@ const SoilAnalysisFlow: React.FC = () => {
     setLaboResultType(null);
     setTextureManuelle('sableux');
     setSurfaceM2('500');
+    setSedimentationPct('');
+    setInfiltrationMmH('');
+    setRessuyage('');
+    setCouleurSol('');
     setDiagnosticData(null);
     setErreurDiagnostic(null);
   };
@@ -285,8 +378,10 @@ const SoilAnalysisFlow: React.FC = () => {
       setStep('entry');
     } else if (step === 'small-sensor') {
       setStep('small-photos');
-    } else if (step === 'small-result' || step === 'small-anomaly' || step === 'small-erreur') {
+    } else if (step === 'small-pedologie') {
       setStep('small-sensor');
+    } else if (step === 'small-result' || step === 'small-anomaly' || step === 'small-erreur') {
+      setStep('small-pedologie');
     } else if (step === 'small-labo') {
       setStep('small-result');
     } else if (step === 'large-auto-corners') {
@@ -303,6 +398,17 @@ const SoilAnalysisFlow: React.FC = () => {
       navigate(-1);
     }
   };
+
+  // Persistance optionnelle : la connexion réelle n'est plus obligatoire pour lancer
+  // une analyse (décision "phase de test" — ne pas bloquer l'accès à la fonctionnalité
+  // principale pendant que l'app est testée sans compte). Un utilisateur en Mode Démo
+  // ou non connecté peut donc dérouler tout le flow ; `lancerDiagnostic` détecte ce cas
+  // et n'appelle pas POST /api/parcelles + /api/parcelles/zones (l'id Mode Démo, ex.
+  // "demo-1", n'est de toute façon pas un UUID valide côté Supabase), et omet zone_id/
+  // diagnostic_id des appels fusion/itk — l'API accepte déjà ces champs en optionnel.
+  // Résultat : l'analyse fonctionne mais n'est pas sauvegardée dans l'historique tant
+  // qu'il n'y a pas de vrai compte. Bannière ci-dessous pour le dire honnêtement.
+  const persistanceActive = !!user && !isDemoMode;
 
   return (
     <div className="min-h-screen bg-[#FDFCF8] dark:bg-gray-950 py-8 relative overflow-hidden z-10 transition-colors duration-300">
@@ -344,16 +450,29 @@ const SoilAnalysisFlow: React.FC = () => {
       <div className="max-w-4xl mx-auto px-6">
         <div className="flex items-center justify-between mb-8">
           <BackButton onClick={handleBack} />
-          {step === 'entry' && (
-            <button 
+          {step === 'entry' && persistanceActive && (
+            <button
               onClick={() => setStep('history')}
               className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-700 px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm flex items-center gap-2 transition-all"
             >
               <FileSpreadsheet className="w-4 h-4 text-[#D4A373]" />
-              Jumeau Numérique
+              Mon dernier diagnostic
             </button>
           )}
         </div>
+
+        {!persistanceActive && (step === 'entry' || step === 'small-photos' || step === 'small-sensor' || step === 'small-pedologie') && (
+          <div className="max-w-2xl mx-auto mb-8 bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/30 rounded-2xl px-6 py-4 flex items-center gap-4">
+            <Info className="w-5 h-5 text-orange-500 flex-shrink-0" />
+            <p className="text-xs text-orange-700 dark:text-orange-300 font-medium">
+              Mode test : cette analyse fonctionne normalement mais ne sera pas sauvegardée dans un historique.{' '}
+              <button onClick={() => navigate('/auth')} className="font-black underline underline-offset-2 hover:text-orange-900 dark:hover:text-orange-200">
+                Se connecter
+              </button>{' '}
+              pour garder tes diagnostics.
+            </p>
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           {/* STEP: ENTRY CHOICE */}
@@ -445,12 +564,12 @@ const SoilAnalysisFlow: React.FC = () => {
             </MotionDiv>
           )}
 
-          {/* STEP: JUMEAU NUMÉRIQUE / HISTORIQUE PARCELLE */}
+          {/* STEP: MON DERNIER DIAGNOSTIC (vrai, via GET /api/historique/dernier-diagnostic) */}
           {step === 'history' && (
-            <MotionDiv 
-              key="history" 
-              initial={{ opacity: 0, scale: 0.98 }} 
-              animate={{ opacity: 1, scale: 1 }} 
+            <MotionDiv
+              key="history"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.98 }}
               className="bg-white rounded-[45px] border border-gray-100 p-8 md:p-12 shadow-[0_4px_30px_rgba(0,0,0,0.02)] space-y-10"
             >
@@ -459,74 +578,56 @@ const SoilAnalysisFlow: React.FC = () => {
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-black uppercase text-xl text-[#1B4332]">Jumeau Numérique</h2>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A373]">Historique & Évolution de Parcelle — Kaolack</p>
+                  <h2 className="font-black uppercase text-xl text-[#1B4332]">Mon dernier diagnostic</h2>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A373]">Dernière analyse enregistrée sur ton compte</p>
                 </div>
               </div>
 
-              <div className="space-y-6">
-                <div className="border-l-4 border-[#2D6A4F] pl-6 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-black text-white bg-[#1B4332] px-2 py-0.5 rounded">MARS 2026</span>
-                    <span className="text-xs font-black text-gray-500">Sol Dior Argileux</span>
-                  </div>
-                  <p className="text-xs text-gray-600 font-medium">Recommandation: <span className="font-black text-[#1B4332]">Arachide</span> (Fleur 11) • Rendement réel enregistré: <span className="font-black text-[#D4A373]">Bon (2.8 t/ha)</span>.</p>
-                </div>
+              {chargementHistorique && (
+                <p className="text-xs text-gray-400 font-bold uppercase tracking-widest text-center py-10">Chargement…</p>
+              )}
 
-                <div className="border-l-4 border-[#2D6A4F] pl-6 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-black text-white bg-[#1B4332] px-2 py-0.5 rounded">JUIN 2026</span>
-                    <span className="text-xs font-black text-gray-500">Sol Argilo-limoneux</span>
-                  </div>
-                  <p className="text-xs text-gray-600 font-medium">Recommandation: <span className="font-black text-[#1B4332]">Mil Souverain</span> • Rendement réel enregistré: <span className="font-black text-[#D4A373]">Très bon (3.2 t/ha)</span>.</p>
-                </div>
-
-                <div className="border-l-4 border-dashed border-gray-300 pl-6 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-black text-white bg-gray-400 px-2 py-0.5 rounded">AOÛT 2026</span>
-                    <span className="text-xs font-black text-gray-400">Suivi en cours</span>
-                  </div>
-                  <p className="text-xs text-gray-400 font-medium">Aucune donnée de récolte saisie. Diagnostic de sol requis.</p>
-                </div>
-              </div>
-
-              {/* pH Chart widget */}
-              <div className="bg-[#FDFCF8] p-6 rounded-3xl border border-gray-50 space-y-4">
-                <h4 className="text-[10px] font-black text-[#1B4332] uppercase tracking-wider flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#D4A373] animate-pulse" />
-                  Courbe de pH & Tendance
-                </h4>
-                <div className="flex justify-between items-center bg-white p-4 rounded-xl border border-gray-100">
-                  <div className="text-center">
-                    <span className="text-[8px] font-black text-gray-400 uppercase">Mars</span>
-                    <p className="text-lg font-black text-gray-400 mt-1">6.0</p>
-                  </div>
-                  <ChevronRight className="text-gray-300 w-4 h-4" />
-                  <div className="text-center">
-                    <span className="text-[8px] font-black text-gray-400 uppercase">Juin</span>
-                    <p className="text-lg font-black text-[#1B4332] mt-1">6.2</p>
-                  </div>
-                  <ChevronRight className="text-gray-300 w-4 h-4" />
-                  <div className="text-center">
-                    <span className="text-[8px] font-black text-[#D4A373] uppercase">Août</span>
-                    <p className="text-2xl font-black text-[#2D6A4F] mt-1">6.4 ✅</p>
-                  </div>
-                </div>
-                <p className="text-[10px] text-[#2D6A4F] font-black uppercase tracking-widest text-center mt-2">
-                  Tendance : Amélioration de l'acidité du sol
+              {!chargementHistorique && dernierDiagnostic && !dernierDiagnostic.trouve && (
+                <p className="text-xs text-gray-400 font-medium text-center py-10">
+                  Aucun diagnostic enregistré pour l'instant. Lance une analyse pour qu'elle apparaisse ici.
                 </p>
-              </div>
+              )}
+
+              {!chargementHistorique && dernierDiagnostic?.trouve && (
+                <div className="space-y-6">
+                  <div className="border-l-4 border-[#2D6A4F] pl-6 space-y-2">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="text-xs font-black text-white bg-[#1B4332] px-2 py-0.5 rounded">
+                        {new Date(dernierDiagnostic.date_diagnostic).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </span>
+                      <span className="text-xs font-black text-gray-500">{dernierDiagnostic.parcelle_nom}</span>
+                      {dernierDiagnostic.niveau_confiance && (
+                        <span className="text-[9px] font-black uppercase text-[#D4A373]">Confiance {dernierDiagnostic.niveau_confiance}</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-600 font-medium">
+                      pH : <span className="font-black text-[#1B4332]">{dernierDiagnostic.ph ?? 'N/A'}</span>
+                      {dernierDiagnostic.texture && (
+                        <> • Texture : <span className="font-black text-[#1B4332]">
+                          argile {dernierDiagnostic.texture.argile_pct ?? '?'}% / sable {dernierDiagnostic.texture.sable_pct ?? '?'}% / limon {dernierDiagnostic.texture.limon_pct ?? '?'}%
+                        </span></>
+                      )}
+                    </p>
+                    {dernierDiagnostic.itk?.culture_recommandee && (
+                      <p className="text-xs text-gray-600 font-medium">
+                        Culture recommandée : <span className="font-black text-[#D4A373]">{dernierDiagnostic.itk.culture_recommandee}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-4">
-                <button 
+                <button
                   onClick={() => setStep('entry')}
                   className="flex-grow bg-[#1B4332] text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:bg-[#2D6A4F] transition-all"
                 >
                   Fermer
-                </button>
-                <button className="bg-[#D4A373] text-white px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-md hover:brightness-95 transition-all flex items-center gap-2">
-                  <Download className="w-4 h-4" />
-                  Exporter
                 </button>
               </div>
             </MotionDiv>
@@ -539,15 +640,19 @@ const SoilAnalysisFlow: React.FC = () => {
               initial={{ opacity: 0, x: 20 }} 
               animate={{ opacity: 1, x: 0 }} 
               exit={{ opacity: 0, x: -20 }}
-              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10"
+              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-12"
             >
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 bg-[#F0F4F2] rounded-xl flex items-center justify-center text-[#2D6A4F]">
-                  <Camera className="w-5 h-5" />
+              <div className="flex items-center gap-3 mb-3">
+                <span className="w-8 h-[2px] bg-[#D4A373]"></span>
+                <span className="text-[10px] font-black uppercase tracking-[0.4em] text-[#D4A373]">Étape 1 / 3</span>
+              </div>
+              <div className="flex items-center gap-5 mb-8">
+                <div className="w-16 h-16 bg-[#1B4332] rounded-[22px] flex items-center justify-center text-white shrink-0 shadow-lg">
+                  <Camera className="w-7 h-7" />
                 </div>
                 <div>
-                  <h3 className="font-black uppercase text-sm text-[#1B4332]">Acquisition Visuelle</h3>
-                  <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Prenez 3 photos à environ 1m de hauteur</p>
+                  <h3 className="font-black uppercase text-3xl md:text-4xl tracking-tighter text-[#1B4332] leading-none">Acquisition<br/>Visuelle</h3>
+                  <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-2">Prenez 3 photos à environ 1m de hauteur</p>
                 </div>
               </div>
 
@@ -767,11 +872,150 @@ const SoilAnalysisFlow: React.FC = () => {
                 <MotionButton
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
+                  onClick={() => setStep('small-pedologie')}
+                  className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  CONTINUER
+                </MotionButton>
+              </div>
+            </MotionDiv>
+          )}
+
+          {/* STEP: SMALL FLOW - TESTS PEDOLOGIQUES COMPLEMENTAIRES (methodologie section 4.4)
+              Tous optionnels ("si l'utilisateur decide de le faire") : chaque test rempli
+              alimente l'Agent Pedologique et fait remonter niveau_confiance (voir
+              pedologique_agent.py). texture_manuelle deja saisie a l'etape precedente. */}
+          {step === 'small-pedologie' && (
+            <MotionDiv
+              key="small-pedologie"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="bg-white rounded-[40px] border border-gray-100 shadow-[0_4px_30px_rgba(0,0,0,0.02)] p-8 md:p-10"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 bg-[#F8F4F0] rounded-xl flex items-center justify-center text-[#7B4B2A]">
+                  <Microscope className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black uppercase text-sm text-[#1B4332]">Tests pédologiques complémentaires</h3>
+                  <p className="text-[9px] font-black uppercase text-[#D4A373] tracking-widest">Optionnel — plus tu en fais, plus le diagnostic est fiable</p>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 font-medium mb-8 leading-relaxed">
+                Ces 4 tests confirment ou affinent la texture au toucher déjà indiquée. Passe ceux que tu ne peux pas faire maintenant — le diagnostic reste possible, juste avec un niveau de confiance plus prudent.
+              </p>
+
+              <div className="space-y-6">
+                {/* Test de sédimentation (bouteille) — contenu repris du "Laboratoire
+                    de poche" (KnowledgePage.tsx, LAB_STEPS) : même objectif/méthode/
+                    résultats attendus, pour que ce test retrouve son explication
+                    complète au moment où l'utilisateur décide vraiment de le faire. */}
+                <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
+                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">1. Test de la bouteille (sédimentation)</p>
+                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : estimer les proportions sable / limon / argile</p>
+                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
+                    Méthode : mets du sol dans une bouteille transparente, ajoute de l'eau, secoue fort et laisse reposer 24h.
+                  </p>
+                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
+                    <li>Bas (sable) : se dépose en quelques secondes</li>
+                    <li>Milieu (limon) : couche intermédiaire après quelques heures</li>
+                    <li>Haut (argile) : reste en haut, eau trouble longtemps</li>
+                  </ul>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="number" placeholder="% argile estimé (ex: 25)" value={sedimentationPct}
+                      onChange={e => setSedimentationPct(e.target.value)}
+                      className="flex-grow bg-white border border-gray-100 focus:border-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]"
+                    />
+                    {sedimentationPct && (
+                      <button onClick={() => setSedimentationPct('')} className="text-[9px] font-black uppercase text-gray-400 hover:text-red-500">Effacer</button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Test d'infiltration (Porchet simplifié) */}
+                <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
+                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">2. Test d'infiltration (Porchet)</p>
+                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : vérifier la capacité d'absorption de l'eau</p>
+                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
+                    Méthode : verse un verre d'eau sur le sol sec et observe la vitesse à laquelle elle disparaît.
+                  </p>
+                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
+                    <li>Rapide : sol sableux, absorption presque instantanée</li>
+                    <li>Moyenne : sol limoneux, infiltration régulière</li>
+                    <li>Lente : sol argileux ou compacté, l'eau stagne</li>
+                  </ul>
+                  <input
+                    type="number" placeholder="Vitesse estimée en mm/h" value={infiltrationMmH}
+                    onChange={e => setInfiltrationMmH(e.target.value)}
+                    className="w-full bg-white border border-gray-100 focus:border-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]"
+                  />
+                </div>
+
+                {/* Ressuyage — absent du Labo de poche (6 tests), ajouté ici car
+                    explicitement nommé méthodologie section 4.4 et déjà supporté par
+                    pedologique_agent.py (ressuyage rapide/moyen/lent). */}
+                <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
+                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">3. Observation du ressuyage</p>
+                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : drainage — vitesse de disparition de l'eau en surface</p>
+                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
+                    Méthode : observe la surface du sol quelques heures après une pluie ou un arrosage abondant.
+                  </p>
+                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
+                    <li>Rapide : disparaît en moins d'1h — sol filtrant, sableux</li>
+                    <li>Moyen : disparaît en quelques heures — sol équilibré</li>
+                    <li>Lent : stagne plus d'une journée — sol compact/argileux</li>
+                  </ul>
+                  <div className="grid grid-cols-3 gap-3">
+                    {(['rapide', 'moyen', 'lent'] as const).map(val => (
+                      <button
+                        key={val}
+                        onClick={() => setRessuyage(ressuyage === val ? '' : val)}
+                        className={`py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${ressuyage === val ? 'bg-[#1B4332] text-white border-transparent' : 'bg-white text-gray-500 border-gray-100 hover:border-[#D4A373]'}`}
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Couleur du sol */}
+                <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
+                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">4. Couleur du sol</p>
+                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : indicateur direct de la matière organique</p>
+                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
+                    Méthode : observe la couleur du sol à la lumière naturelle du jour.
+                  </p>
+                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
+                    <li>Noir/foncé : riche en humus, très fertile</li>
+                    <li>Clair/gris : pauvre en nutriments ou mal drainé</li>
+                    <li>Rouge/ocre : riche en fer (souvent sol "Dior" au Sénégal)</li>
+                  </ul>
+                  <input
+                    type="text" placeholder="Ex: noir foncé, rouge ocre, gris clair..." value={couleurSol}
+                    onChange={e => setCouleurSol(e.target.value)}
+                    className="w-full bg-white border border-gray-100 focus:border-[#D4A373] rounded-xl px-4 py-3 outline-none text-xs font-black text-[#1B4332]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-4 mt-8">
+                <button
+                  onClick={() => setStep('small-sensor')}
+                  className="bg-white border border-gray-100 hover:bg-gray-50 text-gray-600 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm"
+                >
+                  Retour
+                </button>
+                <MotionButton
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                   onClick={lancerDiagnostic}
                   className="flex-grow bg-[#1B4332] text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#2D6A4F] transition-all shadow-md flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  VALIDER LES DONNÉES
+                  LANCER LE DIAGNOSTIC
                 </MotionButton>
               </div>
             </MotionDiv>

@@ -5,6 +5,39 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class AgriBotChatMessage(BaseModel):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+class AgriBotRepondreRequest(BaseModel):
+    """Entrée de POST /api/agribot/repondre — endpoint orchestré (refonte 2026-09-24) :
+    classification d'intention + contexte étiqueté (parcelle/scientifique/savoir
+    local) + garde-fou anti-hallucination, distinct de POST /api/agribot/chat qui
+    reste un proxy Mistral générique (utilisé par KnowledgePage.tsx/
+    AdminDashboardPage.tsx pour des générations JSON sans rapport)."""
+
+    question: str = Field(min_length=1, max_length=1000)
+    user_id: uuid.UUID | None = None
+    langue: Literal["fr", "wo"] = "fr"
+    # Diagnostic de LA session en cours (transmis par SoilAnalysisFlow.tsx via
+    # navigate state) — prioritaire sur la requête SQL [DONNÉES_PARCELLE] : couvre le
+    # cas Mode Démo/sans compte où l'analyse n'est jamais persistée en base (voir
+    # SoilAnalysisFlow.tsx::persistanceActive).
+    resume_session: str | None = None
+
+
+class AgriBotChatRequest(BaseModel):
+    """Entrée de POST /api/agribot/chat — proxy serveur pour la génération Mistral
+    (voir services/mistral_chat.py). Le frontend construit toujours le prompt lui-même
+    (system prompt AgriBot, contexte RAG déjà récupéré via GET /api/agribot/contexte,
+    résumé diagnostic) : cet endpoint ne fait que transmettre à Mistral sans jamais
+    exposer MISTRAL_API_KEY au navigateur."""
+
+    messages: list[AgriBotChatMessage]
+    json_object: bool = False
+
+
 class ParcelleCreate(BaseModel):
     nom: str
     lat: float
@@ -24,6 +57,31 @@ class ParcelleRead(BaseModel):
     lat: float
     lon: float
     surface_m2: float
+    created_at: datetime
+
+
+class ZoneHomogeneCreate(BaseModel):
+    """Zone homogène d'une parcelle (méthodologie section 6). Pour une petite parcelle
+    (< 1ha, section 6.1) une seule zone suffit — numero_zone=1, point de mesure =
+    coordonnées de la parcelle elle-même. Le zonage multi-zones réel (drone/IA,
+    section 6.2) n'est pas encore implémenté (Agent Drone/IA toujours un stub, voir
+    agents/drone_ia_agent.py) ; cet endpoint sert donc aujourd'hui uniquement au cas
+    mono-zone."""
+
+    parcelle_id: uuid.UUID
+    numero_zone: int = 1
+    point_mesure_lat: float | None = None
+    point_mesure_lon: float | None = None
+
+
+class ZoneHomogeneRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    parcelle_id: uuid.UUID
+    numero_zone: int
+    point_mesure_lat: float | None
+    point_mesure_lon: float | None
     created_at: datetime
 
 
@@ -119,6 +177,44 @@ class SavoirEndogeneRead(BaseModel):
     pratique: str | None
     resultat: str | None
     statut_validation: str
+    created_at: datetime
+
+
+class SavoirVoteCreate(BaseModel):
+    """Vote de validation communautaire sur un savoir endogène (méthodologie section
+    10.3). valeur : 1 (utile/confirmé) ou -1 (pas utile/à revoir) — la contrainte
+    check(-1,1) existe déjà côté DB (supabase/schema.sql), revalidée ici pour un
+    message d'erreur clair côté client plutôt qu'une 500/409 générique."""
+
+    savoir_id: uuid.UUID
+    user_id: uuid.UUID
+    valeur: Literal[-1, 1]
+
+
+class SavoirVoteRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    savoir_id: uuid.UUID
+    user_id: uuid.UUID
+    valeur: int
+    created_at: datetime
+
+
+class TracabiliteITKRead(BaseModel):
+    """Lecture d'une ligne de traçabilité persistée (méthodologie section 14, TÂCHE
+    3bis) — voir models.TracabiliteITK et routers/itk.py::_construire_tracabilite."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    itk_id: uuid.UUID
+    champ: str
+    valeur: str | None
+    source: str | None
+    agent_responsable: str
+    regle_appliquee: str | None
+    niveau_confiance: str | None
     created_at: datetime
 
 

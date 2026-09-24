@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from app.agents.capteur_agent import evaluer_mesures_capteur
-from app.agents.drone_ia_agent import classifier_vegetation_indicatrice
+from app.agents.drone_ia_agent import classifier_image_unique
 from app.agents.fusion_agent import fusionner_diagnostics
 from app.agents.pedologique_agent import PedologiqueError, evaluer_test_pedologique
 from app.agents.soilgrids_agent import SoilGridsError, query_soilgrids
@@ -54,11 +54,12 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
         else None
     )
 
-    drone_ia_result = (
-        classifier_vegetation_indicatrice(graine_aleatoire=payload.drone_ia_graine)
-        if payload.simuler_drone_ia
-        else None
-    )
+    # TÂCHE 1 (audit 2026-09-16) : ce chemin n'a jamais transmis de vraie image (le
+    # champ drone_ia_graine ne fixait qu'une graine aléatoire pour un stub désormais
+    # retiré) — classifier_image_unique(None) renvoie donc systématiquement
+    # "modele_non_disponible" tant que ce flux ne reçoit pas une vraie image. Voir
+    # agents/drone_ia_agent.py pour le détail de ce changement de comportement assumé.
+    drone_ia_result = classifier_image_unique(None) if payload.simuler_drone_ia else None
 
     fusion_result = fusionner_diagnostics({
         "drone_ia": drone_ia_result,

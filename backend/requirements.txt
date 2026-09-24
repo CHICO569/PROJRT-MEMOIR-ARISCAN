@@ -5,3 +5,20 @@ asyncpg
 pydantic-settings
 python-dotenv
 httpx
+pgvector
+python-multipart
+scikit-learn
+numpy
+supabase
+
+# Agent Drone/IA (TACHE 1) - lourdes, importees paresseusement (voir
+# services/drone_inference_service.py) : necessaires uniquement pour l'inference
+# reelle une fois un modele Hugging Face configure (HF_MODEL_ID). L'app demarre et
+# fonctionne sans (mode degrade "modele_non_disponible").
+transformers
+torch
+pillow
+
+# Tests (TACHE 3)
+pytest
+pytest-asyncio

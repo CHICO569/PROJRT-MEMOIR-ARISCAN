@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.config import settings
 from app.database import DatabaseIndisponibleError
-from app.routers import diagnostic, itk, parcelles, savoirs
+from app.routers import agribot, diagnostic, drone, historique, itk, parcelles, savoirs
 
 app = FastAPI(title="AgriScan+ API")
 
@@ -61,6 +61,9 @@ app.include_router(parcelles.router)
 app.include_router(savoirs.router)
 app.include_router(diagnostic.router)
 app.include_router(itk.router)
+app.include_router(agribot.router)
+app.include_router(historique.router)
+app.include_router(drone.router)
 
 
 @app.get("/health")

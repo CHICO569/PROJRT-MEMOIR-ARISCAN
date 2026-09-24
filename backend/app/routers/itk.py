@@ -1,4 +1,8 @@
-from fastapi import APIRouter, HTTPException
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.culture_agent import recommander_cultures
 from app.agents.cultures_reference import CULTURES
@@ -6,11 +10,93 @@ from app.agents.fertilisation_agent import calculer_fertilisation
 from app.agents.irrigation_agent import OpenMeteoError, calculer_besoin_irrigation
 from app.agents.semis_agent import calculer_semis
 from app.agents.validation_agent import valider_itk
-from app.database import obtenir_session
-from app.models import ITK
-from app.schemas import ITKRequest
+from app.database import get_db, obtenir_session
+from app.models import ITK, TracabiliteITK
+from app.schemas import ITKRequest, TracabiliteITKRead
 
 router = APIRouter(prefix="/api/itk", tags=["itk"])
+
+
+def _construire_tracabilite(
+    code_culture: str, fertilisation: dict, irrigation: dict | None, semis: dict, validation: dict
+) -> list[dict]:
+    """Construit les lignes de traçabilité (méthodologie section 14) — une entrée par
+    élément de recommandation, pas un blob unique, pour pouvoir justifier CE chiffre
+    précis indépendamment des autres (TÂCHE 3bis). Retourné ici en dict simples ;
+    persisté tel quel dans `tracabilite_itk` par l'appelant si l'ITK est sauvegardé."""
+
+    lignes = [
+        {
+            "champ": "culture_recommandee",
+            "valeur": code_culture,
+            "source": "Référentiel cultures (bassin arachidier)",
+            "agent_responsable": "culture",
+            "regle_appliquee": "score = 0.5*texture + 0.3*pH + 0.2*saison",
+            "niveau_confiance": None,
+        }
+    ]
+
+    if fertilisation["type_recommandation"] == "quantitative":
+        for nutriment, detail in fertilisation["deficits_kg_ha"].items():
+            lignes.append({
+                "champ": f"fertilisation.{nutriment}.deficit_kg_ha",
+                "valeur": str(detail["deficit_kg_ha"]),
+                "source": "Capteur 8-en-1 + référentiel besoins culture",
+                "agent_responsable": "fertilisation",
+                "regle_appliquee": "deficit = besoin_culture_kg_ha - disponibilite_sol_kg_ha",
+                "niveau_confiance": fertilisation["niveau_confiance"],
+            })
+    else:
+        lignes.append({
+            "champ": "fertilisation.mention",
+            "valeur": fertilisation["mention"],
+            "source": "Agent Capteur (npk_indicatif_non_valide=true)",
+            "agent_responsable": "fertilisation",
+            "regle_appliquee": "règle de prudence méthodologique (section 7.2/6.11) : pas de dose chiffrée si fiabilité NPK non validée",
+            "niveau_confiance": fertilisation["niveau_confiance"],
+        })
+
+    if irrigation is not None:
+        for champ, source, regle in [
+            ("et0_mm", "Open-Meteo", "ET0 FAO Penman-Monteith fourni par Open-Meteo"),
+            ("etc_mm", "Calcul interne", "ETc = ET0 × Kc"),
+            ("besoin_net_mm", "Calcul interne", "besoin_net = ETc - pluie_efficace - réserve_utile"),
+            ("besoin_brut_mm", "Calcul interne", "besoin_brut = besoin_net / efficience"),
+            ("volume_net_l", "Calcul interne", "volume_net = besoin_net_mm * surface_m2"),
+            ("volume_brut_l", "Calcul interne", "volume_brut = besoin_brut_mm * surface_m2"),
+        ]:
+            lignes.append({
+                "champ": f"irrigation.{champ}",
+                "valeur": str(irrigation.get(champ)),
+                "source": source,
+                "agent_responsable": "irrigation",
+                "regle_appliquee": regle,
+                "niveau_confiance": irrigation["niveau_confiance"],
+            })
+
+    for champ, regle in [
+        ("n_plants", "n_plants = densite_ha * surface_ha"),
+        ("quantite_semences_kg", "quantite = n_plants * PMG_g / (1000 * taux_germination) / 1000"),
+    ]:
+        lignes.append({
+            "champ": f"semis.{champ}",
+            "valeur": str(semis.get(champ)),
+            "source": "Référentiel cultures",
+            "agent_responsable": "semis",
+            "regle_appliquee": regle,
+            "niveau_confiance": semis["niveau_confiance"],
+        })
+
+    lignes.append({
+        "champ": "validation.statut",
+        "valeur": validation["statut"],
+        "source": "Agent de validation",
+        "agent_responsable": "validation",
+        "regle_appliquee": "5 vérifications de cohérence inter-agents (voir validation_agent.py)",
+        "niveau_confiance": None,
+    })
+
+    return lignes
 
 
 @router.post("")
@@ -74,13 +160,7 @@ async def post_itk(payload: ITKRequest) -> dict:
             "incoherences": [{"type": "irrigation_indisponible", "detail": erreurs.get("irrigation", "inconnue")}],
         }
 
-    tracabilite = [
-        {"agent": "culture", "confiance": None, "detail": "classement complet dans 'cultures_classees'"},
-        {"agent": "fertilisation", "confiance": fertilisation["niveau_confiance"]},
-        {"agent": "irrigation", "confiance": irrigation["niveau_confiance"] if irrigation else None},
-        {"agent": "semis", "confiance": semis["niveau_confiance"]},
-        {"agent": "validation", "confiance": None, "detail": validation["statut"]},
-    ]
+    tracabilite = _construire_tracabilite(code_culture, fertilisation, irrigation, semis, validation)
 
     itk_id = None
     if payload.zone_id is not None and payload.diagnostic_id is not None:
@@ -102,6 +182,12 @@ async def post_itk(payload: ITKRequest) -> dict:
             await db.refresh(itk_row)
             itk_id = itk_row.id
 
+            # TÂCHE 3bis : persiste la traçabilité (avant cette correction, elle
+            # n'existait que dans cette réponse HTTP, perdue dès l'appel terminé —
+            # invérifiable après coup, ex. à la soutenance ou par AgriBot plus tard).
+            db.add_all([TracabiliteITK(itk_id=itk_id, **ligne) for ligne in tracabilite])
+            await db.commit()
+
     return {
         "diagnostic_utilise": {
             "texture_finale": payload.texture_finale,
@@ -118,3 +204,18 @@ async def post_itk(payload: ITKRequest) -> dict:
         "erreurs": erreurs,
         "itk_id": itk_id,
     }
+
+
+@router.get("/{itk_id}/tracabilite", response_model=list[TracabiliteITKRead])
+async def get_tracabilite_itk(itk_id: uuid.UUID, db: AsyncSession = Depends(get_db)) -> list[TracabiliteITK]:
+    """TÂCHE 3bis : relit la traçabilité persistée d'un ITK déjà généré — permet de
+    justifier une recommandation après coup (soutenance, ou AgriBot citant ses
+    sources précisément), indépendamment de la réponse HTTP originale de POST
+    /api/itk qui a depuis longtemps disparu."""
+    resultat = await db.execute(
+        select(TracabiliteITK).where(TracabiliteITK.itk_id == itk_id).order_by(TracabiliteITK.created_at)
+    )
+    lignes = list(resultat.scalars().all())
+    if not lignes:
+        raise HTTPException(status_code=404, detail="Aucune traçabilité trouvée pour cet itk_id")
+    return lignes

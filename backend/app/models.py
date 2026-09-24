@@ -1,11 +1,17 @@
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import ForeignKey, Numeric, Integer, Text, DateTime, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+
+# Dimension des embeddings RAG (mistral-embed — dimension fixe, pas de paramètre de
+# réduction comme Gemini). Voir supabase/migrations/003_rag_mistral_dim.sql et
+# app/services/embeddings.py pour le contexte de la bascule Gemini -> Mistral.
+EMBEDDING_DIM = 1024
 
 
 class Parcelle(Base):
@@ -29,6 +35,12 @@ class ZoneHomogene(Base):
     numero_zone: Mapped[int] = mapped_column(Integer, nullable=False)
     point_mesure_lat: Mapped[float | None] = mapped_column(nullable=True)
     point_mesure_lon: Mapped[float | None] = mapped_column(nullable=True)
+    # Espèce bio-indicatrice dominante du cluster (méthodologie section 5.2 : "produit
+    # une carte des zones homogènes, identifie les végétations indicatrices") — ajouté
+    # avec le vrai pipeline Drone/IA (agents/drone_ia_agent.py::traiter_batch_images).
+    # Nullable : les zones créées manuellement (petite parcelle, section 6.1) n'ont
+    # pas de végétation identifiée par drone.
+    classe_vegetation: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -68,6 +80,27 @@ class ITK(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class TracabiliteITK(Base):
+    """Traçabilité persistée d'un ITK (méthodologie section 14) — TÂCHE 3bis. Avant
+    cette table, routers/itk.py calculait bien une liste de traçabilité à chaque
+    appel mais ne la sauvegardait jamais : perdue dès la réponse HTTP envoyée, donc
+    invérifiable après coup (ex. à la soutenance, ou par AgriBot plus tard). Une ligne
+    par élément de recommandation (pas un blob JSON unique) pour pouvoir interroger
+    "d'où vient CE chiffre précis" indépendamment des autres."""
+
+    __tablename__ = "tracabilite_itk"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    itk_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("itk.id"), nullable=False)
+    champ: Mapped[str] = mapped_column(Text, nullable=False)
+    valeur: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    agent_responsable: Mapped[str] = mapped_column(Text, nullable=False)
+    regle_appliquee: Mapped[str | None] = mapped_column(Text, nullable=True)
+    niveau_confiance: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class SavoirEndogene(Base):
     __tablename__ = "savoirs_endogenes"
 
@@ -86,6 +119,19 @@ class SavoirEndogene(Base):
     # désormais calculé en temps réel dans la vue `savoirs_avec_score` à partir de
     # `savoirs_votes`. Ne pas la remapper ici.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # RAG (méthodologie section 11, niveau de connaissance "savoirs endogènes") :
+    # embedding du contenu du savoir (culture+probleme+pratique+resultat concaténés),
+    # calculé à la création par app/services/embeddings.py. Nullable : les lignes
+    # créées avant cette migration, ou si l'appel d'embedding échoue, restent
+    # exploitables sans embedding — juste absentes des résultats de recherche RAG.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
+    # Médias (TÂCHE 2, Supabase Storage bucket "savoirs-endogenes-media") — URLs
+    # publiques renvoyées après upload, voir services/storage_service.py et
+    # routers/savoirs.py::ajouter_media_savoir. Nullable : un savoir texte seul reste
+    # valide sans aucun média.
+    photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    audio_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class SavoirVote(Base):
@@ -95,6 +141,43 @@ class SavoirVote(Base):
     savoir_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("savoirs_endogenes.id"), nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     valeur: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReferenceInstitutionnelle(Base):
+    """Fragment d'un document institutionnel (FAO/ISRA/DAPSA) — méthodologie section
+    9/11, corpus RAG n°2. Remplace la string REFERENCES_METHODOLOGIQUES codée en dur
+    dans AIChatPage.tsx. Peuplée uniquement par ingestion backend (scripts/), jamais
+    par le frontend — voir la politique RLS dans supabase/migrations/002_rag.sql."""
+
+    __tablename__ = "references_institutionnelles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    document_source: Mapped[str] = mapped_column(Text, nullable=False)
+    document_titre: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organisme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    contenu: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MessageAgriBot(Base):
+    """Historique de conversation AgriBot (refonte 2026-09-24) — question et réponse
+    persistées en 2 lignes séparées (role user/assistant), pour donner un vrai
+    historique court au prompt système (voir services/agribot_contexte.py) au lieu de
+    repartir de zéro à chaque message. `intention`/`sources` uniquement renseignés sur
+    les lignes assistant."""
+
+    __tablename__ = "messages_agribot"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    contenu: Mapped[str] = mapped_column(Text, nullable=False)
+    intention: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sources: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -1,0 +1,29 @@
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # VITE_* est lu au build, pas au runtime (voir Dockerfile) — ces ${VAR} sont
+      # substitués depuis l'environnement shell / le fichier passé en --env-file.
+      # Le fichier existant est .env.local (convention Vite), pas .env (convention
+      # Compose auto-chargée) : lancer avec
+      #   docker compose --env-file .env.local build frontend
+      # (ou exporter les variables dans le shell avant `docker compose build`).
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_MISTRAL_API_KEY: ${VITE_MISTRAL_API_KEY}
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    restart: unless-stopped

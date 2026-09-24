@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+backend
+supabase
+.git
+.claude
+*.log
+.env
+.env.*
+README.md
+# venv/ à la racine (86MB) : pas de venv Python censé exister ici (le vrai est dans
+# backend/venv, déjà exclu via "backend" ci-dessus) — probablement un artefact
+# accidentel d'une session précédente, jamais utilisé par ce Dockerfile frontend.
+# Exclu du build context sans le supprimer (pas mon fichier à effacer sans demander).
+venv

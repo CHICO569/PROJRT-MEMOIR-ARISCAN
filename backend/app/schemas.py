@@ -25,6 +25,10 @@ class AgriBotRepondreRequest(BaseModel):
     # cas Mode Démo/sans compte où l'analyse n'est jamais persistée en base (voir
     # SoilAnalysisFlow.tsx::persistanceActive).
     resume_session: str | None = None
+    # Optionnel (revue 2026-09-24, 4e passe) : si fourni, force la parcelle utilisée
+    # pour [DONNÉES_PARCELLE] au lieu de "la dernière analysée" — prépare un futur
+    # sélecteur multi-parcelles côté frontend (pas encore construit aujourd'hui).
+    parcelle_id: uuid.UUID | None = None
 
 
 class AgriBotChatRequest(BaseModel):

@@ -9,11 +9,12 @@ from app.services.agribot_intent import detecter_intention
 from app.services.agribot_postcontrole import (
     contient_attribution_savoir_local,
     contient_dose_chiffree,
+    contient_rendement_chiffre,
     nettoyer_markdown,
     retirer_phrases_suspectes,
     verifier_chiffres,
 )
-from app.services.agribot_prompt import construire_prompt_systeme
+from app.services.agribot_prompt import PREFIXE_CONSEIL_GENERAL, construire_prompt_systeme
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
 from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_reponse_chat
 from app.services.rag import rechercher_references_pertinentes, rechercher_savoirs_pertinents
@@ -45,6 +46,16 @@ MESSAGE_PAS_DE_DIAGNOSTIC = {
 MESSAGE_DOSE_NON_VALIDEE = {
     "fr": "Les valeurs N-P-K de votre parcelle sont indicatives (capteur non calibré), pas une dose validée — je ne peux donc pas vous donner de quantité précise d'engrais. Une analyse de sol complémentaire est nécessaire pour confirmer les besoins réels.",
     "wo": "Njëriñ N-P-K yi ci sa tool indicative rekk, du dose bu wóor — bu la ma man a jox limu wóor. Analyse sol bu ëpp a war.",
+}
+
+MESSAGE_DOSE_SANS_SOURCE = {
+    "fr": f"{PREFIXE_CONSEIL_GENERAL} une dose précise d'engrais ou de pesticide dépend du sol, de la culture et des conditions locales — je ne peux pas donner de quantité chiffrée sans données réelles. Faites une analyse de sol ou consultez un technicien agricole pour une dose adaptée.",
+    "wo": "Dose bu wóor war na xam-xam ci suuf gi ak jëf yi — mënuma jox limu wóor lu ne baax. Def ab analyse sol walla laajal ab tekinisiye mbay.",
+}
+
+MESSAGE_RENDEMENT_NON_FIABLE = {
+    "fr": f"{PREFIXE_CONSEIL_GENERAL} le rendement dépend de trop de facteurs (variété, saison, pratiques) pour être chiffré sans données réelles. Rapprochez-vous d'un technicien agricole ou consultez les statistiques DAPSA de votre région pour un ordre de grandeur fiable.",
+    "wo": "Rendement bi war na ay xalaat yu bare (rawaan, jamono, jëf) ngir man a jox limu wóor. Laajal ab tekinisiye mbay.",
 }
 
 
@@ -155,22 +166,16 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     fertilisation_validee = True
     niveau_confiance_parcelle: str | None = None
 
-    # Corrigé après re-test (2026-09-24, 3e passe) : le garde-fou "pas de dose
-    # chiffrée" ne doit PAS dépendre de la classification d'intention — bug réel
-    # trouvé : "Quelle dose exacte d'engrais dois-je mettre ?" (sans le mot
-    # "parcelle") tombait en intention "agronomie", donc les infos de parcelle
-    # n'étaient jamais récupérées et le garde-fou ne pouvait pas s'appliquer, alors
-    # que la question portait clairement sur l'engrais de CET utilisateur. Les
-    # signaux fertilisation_validee/niveau_confiance_parcelle sont donc calculés dès
-    # qu'un resume_session ou un user_id existe, indépendamment de l'intention — seule
-    # l'INJECTION du bloc [DONNÉES_PARCELLE] dans le prompt reste réservée à
-    # l'intention "parcelle" (pour ne pas polluer les questions agronomiques
-    # générales avec des données de parcelle hors sujet).
+    # fertilisation_validee/niveau_confiance_parcelle sont calculés dès qu'un
+    # resume_session ou un user_id existe, indépendamment de l'intention détectée —
+    # le garde-fou "pas de dose chiffrée" en a besoin quelle que soit l'intention (voir
+    # plus bas). Seule l'INJECTION du bloc [DONNÉES_PARCELLE] dans le prompt reste
+    # réservée à l'intention "parcelle", pour ne pas polluer les questions générales.
     infos_parcelle: dict | None = None
     if payload.resume_session:
         infos_parcelle = analyser_texte_parcelle(payload.resume_session)
     elif payload.user_id:
-        infos_parcelle = await recuperer_contexte_parcelle(db, payload.user_id)
+        infos_parcelle = await recuperer_contexte_parcelle(db, payload.user_id, payload.parcelle_id)
 
     if infos_parcelle:
         fertilisation_validee = infos_parcelle["fertilisation_validee"]
@@ -179,16 +184,12 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             blocs.append(infos_parcelle["texte"])
             a_contexte_parcelle = True
 
-    # Correction 7 (revue 2026-09-24 2e passe) : intention "parcelle" mais aucune
-    # donnée trouvée (ni session, ni compte avec diagnostic) — avant, on envoyait quand
-    # même la question au modèle avec un contexte vide et on espérait qu'il refuse
-    # correctement (rule 1a du prompt) ; pas fiable à 100%, court-circuit déterministe
-    # comme pour hors_sujet.
-    if intention == "parcelle" and not a_contexte_parcelle:
-        return {
-            "reponse": MESSAGE_PAS_DE_DIAGNOSTIC[payload.langue],
-            "sources": [], "intention": intention, "fiabilite": None,
-        }
+    # Revue 2026-09-24 (4e passe) : intention "parcelle" mais aucune donnée trouvée —
+    # avant, court-circuit immédiat sur un message "lancez un diagnostic" SANS conseil
+    # utile. Changé : on garde l'invitation à faire un diagnostic (pas de mensonge sur
+    # l'existence d'une parcelle), mais on continue quand même vers un conseil général
+    # sur la question sous-jacente plutôt que de laisser l'utilisateur sans rien.
+    pas_de_diagnostic = intention == "parcelle" and not a_contexte_parcelle
 
     references: list[dict] = []
     savoirs: list[dict] = []
@@ -204,18 +205,19 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     blocs.append(_formater_savoirs(savoirs))
 
     contexte_complet = "\n\n".join(b for b in blocs if b)
-    if not contexte_complet and intention != "parcelle":
-        if await _est_hors_sujet_llm(payload.question):
-            return {
-                "reponse": MESSAGE_HORS_SUJET[payload.langue],
-                "sources": [], "intention": "hors_sujet", "fiabilite": None,
-            }
-        message = (
-            "Je n'ai pas d'information fiable sur ce point. Rapprochez-vous d'un technicien agricole."
-            if payload.langue == "fr"
-            else "Amuma xibaar bu wóor ci loolu. Laajal ab tekinisiye mbay."
-        )
-        return {"reponse": message, "sources": [], "intention": intention, "fiabilite": "faible"}
+
+    # Changement de principe (revue 2026-09-24, 4e passe) : AgriBot refusait par défaut
+    # ("je n'ai pas d'information fiable") dès que rien n'était trouvé — constaté que
+    # ça rend le bot inutile sur de vraies questions agricoles (Striga, niébé sur sol
+    # dior...) juste parce que le corpus RAG ne les couvre pas. Il répond maintenant
+    # TOUJOURS en mode "conseil général" (niveau 4 du prompt, voir agribot_prompt.py),
+    # sauf si la question n'est en fait pas du tout agricole (seul vrai refus qui reste).
+    mode_conseil_general = not contexte_complet
+    if mode_conseil_general and intention != "parcelle" and await _est_hors_sujet_llm(payload.question):
+        return {
+            "reponse": MESSAGE_HORS_SUJET[payload.langue],
+            "sources": [], "intention": "hors_sujet", "fiabilite": None,
+        }
 
     system_prompt = construire_prompt_systeme(payload.langue, blocs)
     messages = [
@@ -234,8 +236,12 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     # (consigne explicite de ne pas faire référence à la correction précédente, sinon
     # le modèle ouvre parfois par "Vous avez raison, je me suis écarté du contexte" —
     # incompréhensible pour l'utilisateur final qui ne voit jamais le message
-    # intermédiaire), puis repli sûr si des chiffres suspects persistent.
-    if verifier_chiffres(reponse, contexte_complet):
+    # intermédiaire), puis repli sûr si des chiffres suspects persistent. Sauté en mode
+    # conseil général (revue 2026-09-24, 4e passe) : par définition contexte_complet
+    # est vide dans ce mode, donc TOUT nombre de bon sens ("dans 3 mois", "tous les 2
+    # ans"...) serait signalé à tort — les vrais risques (doses, rendements) ont leurs
+    # propres garde-fous dédiés juste en dessous, spécifiques à ce mode.
+    if not mode_conseil_general and verifier_chiffres(reponse, contexte_complet):
         messages.append({"role": "assistant", "content": reponse})
         messages.append({
             "role": "user",
@@ -263,16 +269,34 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     # laisser passer une partie (contrairement à retirer_phrases_suspectes, ici on ne
     # garde AUCUN fragment — le risque méthodologique est trop grave pour un risque
     # résiduel).
-    dose_bloquee = not fertilisation_validee and contient_dose_chiffree(reponse)
+    # Bug réel trouvé en re-testant le mode conseil général (4e passe) : ce garde-fou
+    # ne se déclenchait que si `not fertilisation_validee`, qui vaut False PAR DÉFAUT
+    # quand il n'y a AUCUNE parcelle du tout (pas de user_id, pas de resume_session) —
+    # donc une question purement générale ("quelle dose d'urée pour le mil ?", sans
+    # aucun compte) échappait totalement au garde-fou : une dose "174 à 324 kg
+    # d'urée/ha" est sortie sans aucune source pour la justifier. La règle du mode
+    # conseil général est plus large que celle de la parcelle non validée : AUCUNE
+    # dose chiffrée n'est jamais acceptable sans source réelle, avec ou sans parcelle.
+    dose_bloquee = contient_dose_chiffree(reponse) and (not fertilisation_validee or mode_conseil_general)
     if dose_bloquee:
-        reponse = MESSAGE_DOSE_NON_VALIDEE[payload.langue]
+        reponse = MESSAGE_DOSE_NON_VALIDEE[payload.langue] if a_contexte_parcelle else MESSAGE_DOSE_SANS_SOURCE[payload.langue]
+
+    # Revue 2026-09-24 (4e passe) : en mode "conseil général" (aucune source réelle),
+    # un rendement chiffré n'est pas plus fiable qu'une dose chiffrée — dépend de la
+    # variété, de la saison, des pratiques. Pas appliqué hors de ce mode : une vraie
+    # statistique DAPSA correctement citée avec sa source reste autorisée.
+    rendement_bloque = not dose_bloquee and mode_conseil_general and contient_rendement_chiffre(reponse)
+    if rendement_bloque:
+        reponse = MESSAGE_RENDEMENT_NON_FIABLE[payload.langue]
 
     # CRITIQUE 2 : aucune source [SAVOIR_LOCAL] réellement récupérée -> toute
     # attribution à un "savoir local"/"les anciens"/"la tradition" est fabriquée.
     # Remplacement complet (même logique que dose_bloquee ci-dessus, pas un simple
     # avertissement collé devant) : préfixer la réponse sans retirer l'affirmation
     # fabriquée laisserait quand même passer l'invention au lecteur.
-    attribution_fabriquee = not dose_bloquee and not savoirs and contient_attribution_savoir_local(reponse)
+    attribution_fabriquee = (
+        not dose_bloquee and not rendement_bloque and not savoirs and contient_attribution_savoir_local(reponse)
+    )
     if attribution_fabriquee:
         reponse = (
             "Je n'ai pas de savoir local enregistré sur ce sujet précis."
@@ -280,7 +304,22 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             else "Amuma xam-xam yu réew ci mbir mii."
         )
 
+    # Revue 2026-09-24 (4e passe) : même leçon que le Markdown et l'ancien "conseil non
+    # sourcé" — le modèle ne préfixe pas toujours fidèlement par PREFIXE_CONSEIL_GENERAL
+    # malgré la consigne. Garanti ici plutôt que simplement espéré, sauf si la réponse a
+    # déjà été remplacée par un des refus/replis ci-dessus (qui portent leur propre label).
+    blocage_actif = dose_bloquee or rendement_bloque or attribution_fabriquee
+    if mode_conseil_general and not blocage_actif and PREFIXE_CONSEIL_GENERAL.lower() not in reponse.lower():
+        reponse = f"{PREFIXE_CONSEIL_GENERAL} {reponse}"
+
     reponse = nettoyer_markdown(reponse)
+
+    # Revue 2026-09-24 (4e passe) : intention "parcelle" sans diagnostic -> on ne
+    # renvoie plus SEULEMENT l'invitation à faire une analyse (avant, aucun conseil du
+    # tout) ; le conseil général généré ci-dessus sur la question sous-jacente est
+    # gardé, avec l'invitation en préambule.
+    if pas_de_diagnostic:
+        reponse = f"{MESSAGE_PAS_DE_DIAGNOSTIC[payload.langue]} {reponse}"
 
     sources = [
         {"source": r["organisme"] or r["document_source"], "niveau": "scientifique"} for r in references
@@ -293,7 +332,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     elif references or savoirs:
         fiabilite = "moyenne"
     else:
-        fiabilite = "faible"
+        fiabilite = "faible"  # couvre notamment le mode conseil général
 
     # Correction 4 : la fiabilité ne doit jamais dépasser la confiance réelle de la
     # donnée de parcelle utilisée (diagnostics.niveau_confiance) — avant, "élevée"
@@ -308,15 +347,13 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         if rang_parcelle is not None and rang_actuel is not None and rang_parcelle < rang_actuel:
             fiabilite = LABEL_PAR_RANG[rang_parcelle]
 
-    if "conseil général non sourcé" in reponse.lower():
-        fiabilite = "faible"
-    elif intention != "parcelle":
+    if not mode_conseil_general and intention != "parcelle":
         meilleure_similarite = max([r["similarite"] for r in references] + [s["similarite"] for s in savoirs], default=0.0)
         if 0 < meilleure_similarite < SEUIL_CONFIANCE_FORTE:
             fiabilite = "faible"
             reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
 
-    if dose_bloquee or attribution_fabriquee:
+    if dose_bloquee or rendement_bloque or attribution_fabriquee:
         fiabilite = "faible"
 
     if payload.user_id:

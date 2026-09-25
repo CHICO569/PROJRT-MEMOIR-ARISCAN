@@ -28,15 +28,24 @@ from app.models import ITK, Diagnostic, Parcelle, ZoneHomogene
 MARQUEURS_FERTILISATION_NON_VALIDEE = ("non validée", "pas une dose validée", "indicative du capteur", "indicatives du capteur")
 
 
-async def recuperer_contexte_parcelle(db: AsyncSession, user_id: uuid.UUID) -> dict | None:
+async def recuperer_contexte_parcelle(
+    db: AsyncSession, user_id: uuid.UUID, parcelle_id: uuid.UUID | None = None
+) -> dict | None:
     """Retourne {"texte": str, "niveau_confiance": str|None, "fertilisation_validee": bool}
-    ou None si aucun diagnostic n'existe pour cet utilisateur."""
+    ou None si aucun diagnostic n'existe pour cet utilisateur (ou pour cette parcelle
+    précise si `parcelle_id` est fourni — prépare un futur sélecteur multi-parcelles,
+    pas encore construit côté frontend ; par défaut, la dernière parcelle analysée)."""
 
+    conditions = [Parcelle.user_id == user_id]
+    if parcelle_id:
+        # Toujours filtré par user_id EN PLUS de parcelle_id (jamais parcelle_id seul)
+        # — sinon un user_id A pourrait lire la parcelle d'un user_id B en devinant son id.
+        conditions.append(Parcelle.id == parcelle_id)
     resultat = await db.execute(
         select(Parcelle, ZoneHomogene, Diagnostic)
         .join(ZoneHomogene, ZoneHomogene.parcelle_id == Parcelle.id)
         .join(Diagnostic, Diagnostic.zone_id == ZoneHomogene.id)
-        .where(Parcelle.user_id == user_id)
+        .where(*conditions)
         .order_by(Diagnostic.created_at.desc())
         .limit(1)
     )

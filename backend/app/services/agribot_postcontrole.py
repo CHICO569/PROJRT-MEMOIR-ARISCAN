@@ -85,6 +85,26 @@ def contient_dose_chiffree(texte: str) -> bool:
     return False
 
 
+_MOTIF_QUANTITE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:kg|g|t|quintaux?)\b", re.IGNORECASE)
+_MOTS_RENDEMENT = ("rendement", "récolte", "recolte", "production attendue", "quintaux", "tonnes à l'hectare", "tonnes a l'hectare")
+
+
+def contient_rendement_chiffre(texte: str) -> bool:
+    """Même principe que contient_dose_chiffree, pour les rendements chiffrés (revue
+    2026-09-24, 4e passe) — en mode "conseil général" (aucune source réelle), un
+    rendement précis ("5 t/ha") n'est pas plus fiable qu'une dose précise : ça dépend
+    de facteurs (variété, saison, pratiques) qu'AgriBot ne connaît pas pour CETTE
+    parcelle. Autorisé uniquement si la source vient de [DONNÉES_PARCELLE] ou d'un
+    [SCIENTIFIQUE] correctement cité — ce garde-fou ne s'applique qu'en mode conseil
+    général (voir agribot.py), pas partout, pour ne pas bloquer une vraie statistique
+    DAPSA citée avec sa source."""
+
+    for phrase in re.split(r"(?<=[.!?])\s+", texte):
+        if _MOTIF_QUANTITE.search(phrase) and any(m in phrase.lower() for m in _MOTS_RENDEMENT):
+            return True
+    return False
+
+
 _MOTS_SAVOIR_LOCAL = (
     "savoir local", "savoir endogène", "savoirs locaux", "savoirs endogènes",
     "pratique locale", "pratiques locales", "producteurs rapportent", "producteurs disent",

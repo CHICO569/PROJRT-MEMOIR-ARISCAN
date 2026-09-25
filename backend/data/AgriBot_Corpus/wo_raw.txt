@@ -1,0 +1,114 @@
+/wo/witt-weer-akk-dencum-kaani|Witt, weer akk dencum kaani|/fr/sechage-et-stockage-du-piment
+/wo/jembet-um-kaani|Jëmbët um kaani|/fr/le-repiquage-du-piment
+/wo/nji-bu-jub-ak-suqqi-sesaam|Nji bu jub ak suqqi sesaam|/fr/semis-en-ligne-du-sesame
+/wo/gdt10-taxawu-suqqaliwaat-garab-yi|GDT10 Taxawu suqqaliwaat garab yi|/fr/gdt10-regeneration-assistee
+/wo/caax-ngir-aar-pepineer-ci-socant-yi|Caax ngir aar pepiñeer ci socant yi|/fr/des-filets-anti-insectes
+/wo/xeex-sax-yiy-neewil-reen-ci-mbey-um-der|Xeex sax yiy neewil reen ci mbey um dër|/fr/nematodes-dans-le-maraichage
+/wo/defar-bol-u-kaani|Defar bol u kaani|/fr/transformer-du-piment-en-poudre
+/wo/weer-um-kaani-ci-naaj-bi|Weer um kaani ci naaj bi|/fr/sechage-des-piments-au-soleil
+/wo/njarin-u-sax-u-suuf|Njariñ u sax u suuf|/fr/les-merveilles-du-ver-de-terre
+/wo/ratt-um-nag-yi-akk-loxo|Ratt um nag yi akk loxo|/fr/traite-manuelle-des-vaches
+/wo/boole-banaana-akk-ariko-ci-mbey-um-ananaas|Boole banaana akk arikó ci mbey um ananaas|/fr/culture-intercalaire-de-lananas
+/wo/samm-cellin-u-jiwu-sesaam|Samm cellin u jiwu sesaam|/fr/maintenir-la-purete-varietale-du-sesame
+/wo/mbeyum-asolaa-ngir-dundd-u-mala-yi|Mbeyum asolaa ngir dundd u mala yi|/fr/culture-de-lazolla-pour-lalimentation-des-animaux
+/wo/jiggeen-ni-ci-mbey-mi|Jiggéen ñi ci mbey mi|/fr/les-femmes-et-la-vulgarisation
+/wo/ruy-meneef-yi|Ruy up meñeef yi|/fr/bouillie-enrichie
+/wo/gdt07-xaaj-u-weer|GDT07 Xaaj u weer|/fr/gdt07-demi-lunes
+/wo/gdt11-lekeloo-beykat-yeek-sammkat-yi|GDT11 Lëkëlóo beykat yeek Sammkat yi|/fr/gdt11-agriculteurs-et-eleveurs
+/wo/def-nji-um-kanjj-bu-baax|Def nji um kañjj bu baax|/fr/faire-un-bon-semis-de-gombo
+/wo/nan-lanuy-toppatoowe-toolu-kanjj-bi-niy-bey|Nan lañuy Toppatoowe toolu Kanjj bi ñiy bey|/fr/prendre-soin-du-gombo
+/wo/herbal-pest-repellent|Garab u gunóor bu bayeeko si gancax|/fr/insectifuge-base-de-plantes
+/wo/defarum-pepineer-u-garab|Defarum pepiñeer u garab|/fr/etablissement-dune-pepiniere-de-plants-forestiers
+/wo/mbay-um-diggente-akk-garab-yu-bari-njarin|Mbay um diggënté akk garab yu bari njariñ|/fr/cultures-en-couloirs-avec-des-arbres-usage-multiple
+/wo/jotali-sa-ker-meneef-u-mbay-mu-sell|Jotali sa kër meñeef u mbay mu sell|/fr/livraison-domicile-des-produits-biologiques
+/wo/yokk-fernent-ruy-akk-njambaan-u-buy|Yokk ferñent ruy akk njambaan u buy|/fr/enrichir-la-bouillie-avec-du-jus-de-baobab
+/wo/participatory-guarantee-system|Benn tërëlin u wakirlu|/fr/un-systeme-participatif-de-garantie
+/wo/managing-potato-tuber-moth|Xeex gunóor u pombiteer|/fr/lutte-contre-la-teigne-de-la-pomme-de-terre
+/wo/garab-yu-tukkee-ci-gancax-ngir-safara-feebar-u-caar-ci-jur-gi|Garab yu tukkee ci gancax ngir safara feebar u caar ci jur gi|/fr/des-herbes-contre-la-diarrhee
+/wo/liggeey-um-jiwu-pombiteer|Liggéey um jiwu pombiteer|/fr/gestion-des-pommes-de-terre-de-semence
+/wo/yokk-randmaa-gerte-gi-ak-xott-u-barigo|Yokk ràndmaa gerte gi ak xott u barigó|/fr/augmenter-le-rendement-des-arachides-avec-un-fut-vide
+/wo/faagaagal-gunoor-yi-ci-mbey-um-lujum|Faagaagal gunóor yi ci mbey um lujum|/fr/gestion-des-cochenilles-dans-les-legumes
+/wo/saytu-feebaru-taqq-xob-yi-ci-gerte|Saytu feebaru taqq xob yi ci gerte|/fr/gestion-de-la-maladie-des-taches-foliaires-de-larachide
+/wo/nu-nuy-defaree-njer-um-darkase|Nu ñuy defaree njer um darkase|/fr/preparer-du-jus-de-pommes-de-cajou
+/wo/booloo-liggeey-ngir-wergu-yaram-u-cuuc-yi|Booloo liggéey ngir wérgu yaram u cuuc yi|/fr/travailler-ensemble-pour-des-poussins-en-bonne-sante
+/wo/dinndi-berr-u-kaarite-bunu-gene-baxal|Dinndi bërr u kaarite buñu gënë baxal|/fr/extraire-un-beurre-de-karite-ameliore
+/wo/faggu-feebar-yi-ci-njombor-yi|Faggu feebar yi ci njombor yi|/fr/prevenir-les-maladies-chez-le-lapin
+/wo/witem-tane-ak-mango-yis|Witëm tane ak mango yis|/fr/recolte-selective-de-mangues
+/wo/dunnd-ginaar-u-xont|Dunnd up ginaar u xont|/fr/alimentation-des-poulets
+/wo/gagner-plus-dargent-avec-les-oignons|Gagner plus d'argent avec les oignons|/fr/gagner-plus-dargent-avec-les-oignons
+/wo/pepinieru-soble|Pépinièru soblé|/fr/la-pepiniere-doignon
+/wo/bootal-akk-ferat-um-garab-u-pasifoloor|Bootal akk ferat um garab u pàsifoloor|/fr/tuteurage-et-elagage-du-fruit-de-la-passion
+/wo/taxawal-toolu-soble|Taxawal toolu soble|/fr/installer-un-champ-doignon
+/wo/fexe-ba-suuf-si-naatt-ngir-yombal-mbayub-soble|Fexé ba suuf si naatt ngir yombal mbayub soblé|/fr/comment-rendre-le-sol-fertile-pour-loignon
+/wo/defar-pepineer-u-kaani|Defar pepiñeer u kaani|/fr/la-pepiniere-de-piment
+/wo/denc-bu-baax-ak-arr-pepp-mboq-mi|Denc bu baax ak arr pepp mboq mi|/fr/bien-stocker-et-conserver-le-mais-grain
+/wo/ay-pexe-jamono-ngir-aar-werguyaram-u-ginaar-yi|Ay pexe jamono ngir aar werguyaram u ginaar yi|/fr/methodes-naturelles-pour-garder-les-poulets-en-bonne-sante
+/wo/yafal-um-xar-yeek-bey-yi|Yafal um xar yeek bëy yi|/fr/engraissement-des-moutons-et-des-chevres
+/wo/jamonoy-kampagn-ci-tooli-darkasse|Jamonoy Kampagn ci tooli darkassé|/fr/les-cultures-annuelles-dans-les-vergers-de-cajou
+/wo/ndoxu-nefere-yi-namal-gu-wer-la-si-tool-yi|Ndoxu nefere yi ñamal gu wér la si tool yi|/fr/le-jus-de-vermicompost
+/wo/defar-ay-nak-ngir-aar-suuf-si|Defar Ay ñak ngir aar suuf si|/fr/des-brise-vent-vivants-pour-proteger-le-sol
+/wo/topatoo-seen-wergu-yaram-u-xar|Topatoo seen wergu yaram u xar|/fr/maintenir-les-moutons-en-bonne-sante
+/wo/faagaagal-sax-u-jamonoy-lolli-yi-akk-mbindeef-u-alam-gi|Faagaagal sax u jamonoy lolli yi akk mbindeef u alam gi|/fr/tuer-les-chenilles-legionnaires-dautomne-de-facon-naturelle
+/wo/ni-nuy-jaayee-meneef-u-mbay-mu-sell-mi|Ni ñuy jaayee meñeef u mbay mu sell mi|/fr/comment-vendre-des-aliments-ecologiques
+/wo/taxawal-ay-marse-meneef-yu-amul-posan|Taxawal ay marse meñeef yu amul posan|/fr/creer-des-marches-agro-ecologiques
+/wo/making-enriched-biofertilizer|Defaru porodiwi yiy ñoŋal te ñu dooleel leen|/fr/fabrication-dun-biofertilisant-enrichi
+/wo/dooleel-suuf-si-ak-njaxasum-enngere-gancax|Dooleel suuf si ak njaxasum eŋngere gancax|/fr/enrichir-les-sols-avec-un-engrais-vert-melange
+/wo/weer-um-ananaas-ci-naaj-bi|Weer um ananaas ci naaj bi|/fr/sechage-des-ananas-au-soleil
+/wo/goob-bacc-akk-denc-um-sesaam|Góob, bacc akk denc um sesaam|/fr/recolte-et-stockage-de-sesame
+/wo/topatoo-feebar-u-soble-bi|Topatoo feebar u soble bi|/fr/la-gestion-des-maladies-de-loignon
+/wo/jal-xeer-yi|Jal up xeer yi|/fr/les-cordons-pierreux
+/wo/ndull-ak-dencum-soble|Ndull ak dencum soble|/fr/recolte-et-stockage-des-oignons
+/wo/andd-xeex-wen-yi-ci-tool-u-firwi-yi|Andd xeex weñ yi ci tool u firwi yi|/fr/la-lutte-integree-contre-les-mouches-des-fruits
+/wo/tann-firwi-yi-daanu-ngir-xeex-wenu-firwi-yi|Tànn firwi yi daanu ngir xeex weñu firwi yi|/fr/la-collecte-de-fruits-tombes-contre-les-mouches-des-fruits
+/wo/fiir-wen-yiy-yak-firwi-yi|Fiir weñ yiy yak firwi yi|/fr/le-piegeage-de-masse-des-mouches-des-fruits
+/wo/ray-wen-u-firwi-yi-ak-meeb|Ray weñ u firwi yi ak meeb|/fr/tuer-des-mouches-des-fruits-avec-des-appats
+/wo/les-fourmis-tisserandes-luttent-contre-les-mouches-des-fruits|Les fourmis tisserandes luttent contre les mouches des fruits|/fr/les-fourmis-tisserandes-luttent-contre-les-mouches-des-fruits
+/wo/sonee-si-melentaan-yu-xonq-yi-nek-si-sa-toolu-meneef|Soñee si melentaan yu xonq yi nek si sa toolu meñeef|/fr/encourager-des-fourmis-tisserandes-dans-votre-verger
+/wo/garab-u-maango-yu-nu-gereefe|Garab u maango yu ñu gereefe|/fr/greffage-de-plants-de-manguiers
+/wo/aar-mboq-mi-ci-afalatoksin-ci-jamonoy-ngoob-mi-ak-lu-ko-jiitu|Aar mboq mi ci afalàtoksin ci jamonoy ngóob mi ak lu ko jiitu|/fr/gestion-des-aflatoxines-dans-le-mais-avant-et-pendant-la-recolte
+/wo/lalu-nax-ngir-naatal-suuf-seek-mbey-mi|Lalu ñax ngir naatal suuf seek mbey mi|/fr/du-paillis-pour-ameliorer-le-sol-et-les-cultures
+/wo/seggum-diw-ak-ngato-gerte|Seggum diw ak ngato gerte|/fr/produire-de-lhuile-et-des-galettes-darachide
+/wo/aar-mboq-mi-ci-afalatoksin-ci-jamono-weer-beek-dencc-bi|Aar mboq mi ci afalàtoksin ci jamono weer beek dencc bi|/fr/gestion-des-aflatoxines-dans-le-mais-pendant-le-sechage-et-le-stockage
+/wo/njarinu-kopp-ci-dencc-pombiteer|Njariñu kópp ci dencc pombiteer|/fr/utilisation-de-la-sciure-de-bois-pour-stocker-les-pommes-de-terre
+/wo/dajele-leen-si-anam-bi-gen-maango-yi-si-jamono-witt-bi|Dajele leen si anam bi gën maango yi si jamono witt bi|/fr/bonne-manipulation-des-mangues-la-recolte
+/wo/chips-yu-nu-defare-maango|Chips yu ñu defare maango|/fr/faire-des-chips-de-mangue
+/wo/caytub-mboot-ci-tool-niebe-ak-lujum|Caytub mboot ci tool niébé ak lujum|/fr/gestion-des-pucerons-dans-les-champs-de-haricot-et-de-legumes
+/wo/yaqqu-yaqqu-reen-ak-banqaas-u-gerte|Yaqqu-yaqqu reen ak banqaas u gerte|/fr/pourriture-des-racines-et-de-la-tige-de-larachide
+/wo/bien-manipuler-les-tomates|Jëfan diko bubah tamaté daumeyis|/fr/bien-manipuler-les-tomates
+/wo/njambaan-u-nefere-bu-ndoxe-akk-bu-wow|Njàmbaan u nefere bu ndoxe akk bu wow|/fr/biofertilisant-organique-sous-forme-liquide-et-solide
+/wo/denccum-jiwu|Denccum jiwu|/fr/la-preservation-de-la-semence
+/wo/njembet-um-ceeb|Njëmbët um ceeb|/fr/le-repiquage-du-riz
+/wo/binndu-nduxum-gi|Binndu nduxum gi|/fr/la-biologie-du-striga
+/wo/tekki-ay-jiwu-yi|Tekki ay jiwu yi|/fr/reussir-avec-des-semences
+/wo/lekele-doxalin-yi-xeex-nduxum-gi|Lëkëlé doxalin yi xeex nduxum gi|/fr/lutte-integree-contre-striga
+/wo/dunndelaat-suuf-yi-ak-mbey-um-mukunaa|Dunndëlaat suuf yi ak mbey um mukuñaa|/fr/regenerer-les-sols-avec-mucuna
+/wo/dagatum-tool-ak-ay-diget|Dagatum tool ak ay diget|/fr/courbes-de-niveau
+/wo/topp-nax-yu-bon-yi|Topp ñax yu bon yi|/fr/controle-des-mauvaises-herbes-en-riziculture
+/wo/gerer-le-mildiou-de-la-tomate|Aar tamaté ci Jangoro Mildiou|/fr/gerer-le-mildiou-de-la-tomate
+/wo/dencum-jiwu-nebe|Dencum jiwu ňebe|/fr/stockage-des-semences-de-niebe
+/wo/defar-taag-yu-muuj-yi|Défar taag yu muuj yi|/fr/fabrication-de-ruche-moderne
+/wo/xeexak-sane-yi-ci-mbaq-baayima-yu-ndaw-yi|Xeexak sane yi ci mbàq baayima yu ndaw yi|/fr/gestion-des-nematodes-intestinaux-chez-les-petits-ruminants
+/wo/aar-afalatoksiin-yi-si-biir-gerte-yi-si-jamono-wowal-bi-ak-dencc-bi|Aar afalatoksiin yi si biir gerte yi si jamono wowal bi ak dencc bi|/fr/gestion-des-aflatoxines-dans-les-arachides
+/wo/park-u-garab-yi-andak-mbey|Pàrk u garab yi àndak mbey|/fr/gdt08-parcs-agroforestiers
+/wo/fiir-um-mbooloo-wen-u-firwi-yi-akk-diw-u-gancax-yu-xeen|Fiir um mbooloo weñ u firwi yi akk diw u gancax yu xeeñ|/fr/piegeage-des-mouches-de-fruits-avec-les-huiles-essentielles
+/wo/toflante-ay-mbey|Toflante ay mbey|/fr/cultiver-ligne-par-ligne
+/wo/nu-yokk-kalite-ceeb-bi|Ñu yokk kalite ceeb bi|/fr/ameliorer-la-qualite-du-riz
+/wo/nji-mi-suqqi-akk-njembet-um-dugub|Nji mi, suqqi akk njëmbët um dugub|/fr/semis-et-demariage-de-sorgho
+/wo/jefendikoo-dunndeef-yu-tuuti-yi-ci-yar-um-jen-yi|Jëfëndikóo dunndéef yu tuuti yi ci yar um jén yi|/fr/utiliser-les-bons-microorganismes-pour-lelevage-de-poissons
+/wo/jefendikoo-dunndeef-yu-tuuti-yi-ci-yar-um-jur-gi|Jëfëndikóo dunndéef yu tuuti yi ci yar um jur gi|/fr/utiliser-les-bons-microorganismes-pour-lelevage-de-betail
+/wo/jefendikoo-siiguwayu-doomu-adama-ngir-tos|Jëfëndikoo siiguwàyu doomu Adama ngir Tos|/fr/lurine-humaine-comme-engrais
+/wo/gdt12-mbey-um-elek|GDT12 Mbey um ëlëk|/fr/gdt12-culture-de-conservation
+/wo/boole-loxo-yi-xeex-nduxum-gi|Boole loxo yi xeex nduxum gi|/fr/larrachage-manuel-du-striga
+/wo/dencc-ak-topatoo-mboqq-si-biir-manngasin-bi|Deñcc ak topatoo mboqq si biir maŋngasin bi|/fr/stockage-et-gestion-du-mais-en-magasin
+/wo/liggeeyum-suuf-u-tool|Liggeeyum suuf u tool|/fr/la-preparation-du-sol-pour-le-riz
+/wo/nanndal-xar-yeek-bey-yi-akk-garab-yiy-fac|Nanndal xar yeek bëy yi akk garab yiy fac|/fr/deparasitage-des-ovins-et-des-caprins-par-des-plantes-medicinales
+/wo/jefendikoo-jal-u-suuf-ak-saaku-ci-mbayum-lujum|Jëfëndikóo jàl u suuf ak saaku ci mbayum lujum|/fr/utiliser-des-buttes-en-sacs-pour-cultiver-des-legumes
+/wo/garab-u-gancax-ngir-faj-yaram-bu-tang-ci-jur-gi|Garab u gancax ngir faj yaram bu tàng ci jur gi|/fr/medicaments-base-de-plantes-contre-la-fievre-chez-le-betail
+/wo/awlante-mbey-mi-ak-yeneen-xeetu-meneef|Awlante mbey mi ak yeneen xeetu meneef|/fr/rotation-des-cultures-avec-des-legumineuses
+/wo/roose-akk-gutt|Roose akk gutt|/fr/lirrigation-par-jarre
+/wo/nga-diwee-sa-jiwu-dugub-akk-lu-raxul-tooke|Nga diwee sa jiwu dugub akk lu raxul tooke|/fr/enrobage-biologique-des-semences
+/wo/xeex-nduxum-gi-ak-tos|Xeex nduxum gi ak tos|/fr/du-compost-contre-le-striga
+/wo/roosem-toqq-toqq-ci-mbeyum-tamaate|Roosem toqq-toqq ci mbeyum tamaate|/fr/goutte-goutte-pour-tomates
+/wo/jur-gi-ak-garab-yi-ngir-suuxat-mbey-mi|Jur gi ak garab yi ngir suuxat mbey mi|/fr/animaux-arbres-et-cultures
+/wo/fiir-um-wen-u-firwi-yi-ak-meeb-u-nam|Fiir um weñ u firwi yi ak meeb u ñam|/fr/piegeage-des-mouches-de-fruits-laide-dappats-alimentaires
+/wo/lal-u-nax-akk-garab-aki-gancax-gi-ngir-ngoob-mu-gen|Lal u ñax akk garab aki gancax gi ngir ngóob mu gën|/fr/pailler-avec-des-arbres-et-des-arbustes

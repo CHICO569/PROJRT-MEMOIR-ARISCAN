@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,11 +12,13 @@ from app.services.agribot_postcontrole import (
     contient_attribution_savoir_local,
     contient_dose_chiffree,
     contient_rendement_chiffre,
+    contient_repetition_suspecte,
     nettoyer_markdown,
     retirer_phrases_suspectes,
     verifier_chiffres,
 )
 from app.services.agribot_prompt import PREFIXE_CONSEIL_GENERAL, construire_prompt_systeme
+from app.services.agribot_videos import rechercher_videos_pertinentes
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
 from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_reponse_chat
 from app.services.rag import rechercher_references_pertinentes, rechercher_savoirs_pertinents
@@ -158,7 +162,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     if intention == "hors_sujet":
         return {
             "reponse": MESSAGE_HORS_SUJET[payload.langue],
-            "sources": [], "intention": intention, "fiabilite": None,
+            "sources": [], "intention": intention, "fiabilite": None, "videos": [],
         }
 
     blocs: list[str] = []
@@ -216,7 +220,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     if mode_conseil_general and intention != "parcelle" and await _est_hors_sujet_llm(payload.question):
         return {
             "reponse": MESSAGE_HORS_SUJET[payload.langue],
-            "sources": [], "intention": "hors_sujet", "fiabilite": None,
+            "sources": [], "intention": "hors_sujet", "fiabilite": None, "videos": [],
         }
 
     system_prompt = construire_prompt_systeme(payload.langue, blocs)
@@ -231,6 +235,29 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ChatError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    # Bug réel trouvé en testant une question en wolof (4e revue, re-test 2026-09-25) :
+    # le modèle est parti en boucle sur un seul mot répété des dizaines de fois. Une
+    # seule tentative de régénération (fraîche, pas une correction comme le garde-fou
+    # chiffres ci-dessous — la dégénérescence n'a rien à corriger dans le contenu, juste
+    # à re-tirer), puis repli honnête si le problème persiste (pas de garbage renvoyé à
+    # l'utilisateur, jamais).
+    reponse_degeneree = False
+    if contient_repetition_suspecte(reponse):
+        try:
+            reponse_reessai = await generer_reponse_chat(messages)
+            if contient_repetition_suspecte(reponse_reessai):
+                reponse_degeneree = True
+                reponse = (
+                    "Je n'arrive pas à formuler une réponse claire à cette question pour le moment — "
+                    "réessayez en français, ou reposez la question autrement."
+                    if payload.langue == "wo"
+                    else "Je n'arrive pas à formuler une réponse claire à cette question pour le moment — reposez-la autrement."
+                )
+            else:
+                reponse = reponse_reessai
+        except (ChatIndisponibleError, ChatError):
+            pass  # on garde la première réponse (dégénérée) plutôt que d'échouer
 
     # Garde-fou anti-hallucination sur les chiffres : une tentative de régénération
     # (consigne explicite de ne pas faire référence à la correction précédente, sinon
@@ -308,9 +335,19 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     # sourcé" — le modèle ne préfixe pas toujours fidèlement par PREFIXE_CONSEIL_GENERAL
     # malgré la consigne. Garanti ici plutôt que simplement espéré, sauf si la réponse a
     # déjà été remplacée par un des refus/replis ci-dessus (qui portent leur propre label).
-    blocage_actif = dose_bloquee or rendement_bloque or attribution_fabriquee
+    blocage_actif = dose_bloquee or rendement_bloque or attribution_fabriquee or reponse_degeneree
     if mode_conseil_general and not blocage_actif and PREFIXE_CONSEIL_GENERAL.lower() not in reponse.lower():
         reponse = f"{PREFIXE_CONSEIL_GENERAL} {reponse}"
+
+    # Bug réel trouvé en testant les vidéos (4e revue, re-test) : le modèle imite
+    # parfois le préfixe CONSEIL_GENERAL même quand du vrai contexte [SCIENTIFIQUE]/
+    # [SAVOIR_LOCAL] a été trouvé (mode_conseil_general=False) — la réponse citait "Selon
+    # UASZ/ISRA" tout en commençant par "Conseil agronomique général (non vérifié dans
+    # les sources AgriScan+)", contradiction directe. Retiré déterministiquement dans ce
+    # cas : un préfixe "non vérifié" n'a pas sa place sur une réponse qui a une vraie
+    # source citée.
+    if not mode_conseil_general and reponse.lower().startswith(PREFIXE_CONSEIL_GENERAL.lower()):
+        reponse = re.sub(rf"^{re.escape(PREFIXE_CONSEIL_GENERAL)}\s*", "", reponse, flags=re.IGNORECASE).strip()
 
     reponse = nettoyer_markdown(reponse)
 
@@ -353,8 +390,13 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             fiabilite = "faible"
             reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
 
-    if dose_bloquee or rendement_bloque or attribution_fabriquee:
+    if dose_bloquee or rendement_bloque or attribution_fabriquee or reponse_degeneree:
         fiabilite = "faible"
+
+    # 4e revue (2026-09-25) : suggestion vidéo Access Agriculture, jamais pour un
+    # refus hors-sujet (déjà retourné plus haut avant ce point) — voir
+    # agribot_videos.py pour le matching par mots-clés fr/wo.
+    videos = await rechercher_videos_pertinentes(db, payload.question, payload.langue)
 
     if payload.user_id:
         db.add_all([
@@ -366,4 +408,4 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         ])
         await db.commit()
 
-    return {"reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite}
+    return {"reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite, "videos": videos}

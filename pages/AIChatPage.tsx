@@ -15,6 +15,7 @@ interface Message {
   text: string;
   sources?: { source: string; niveau: string }[];
   fiabilite?: string | null;
+  videos?: { titre: string; url: string; langue: string }[];
 }
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx/SavoirsFormPage.tsx.
@@ -104,7 +105,7 @@ const AIChatPage: React.FC = () => {
   // Démo/sans compte, l'analyse n'est jamais persistée en base (voir
   // SoilAnalysisFlow.tsx::persistanceActive), donc le backend ne peut pas la
   // retrouver tout seul par user_id — resume_session comble ce cas précis.
-  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null }> => {
+  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null; videos: any[] }> => {
     const resumeSession = construireResumeDiagnostic(diagnosticData);
 
     const response = await fetch(`${API_BASE_URL}/api/agribot/repondre`, {
@@ -121,7 +122,7 @@ const AIChatPage: React.FC = () => {
     });
     if (!response.ok) throw new Error(`Backend AgriBot HTTP ${response.status}`);
     const data = await response.json();
-    return { texte: data?.reponse || '', sources: data?.sources || [], fiabilite: data?.fiabilite ?? null };
+    return { texte: data?.reponse || '', sources: data?.sources || [], fiabilite: data?.fiabilite ?? null, videos: data?.videos || [] };
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
@@ -133,8 +134,8 @@ const AIChatPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { texte, sources, fiabilite } = await genererReponseAgriBot(userText);
-      setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite }]);
+      const { texte, sources, fiabilite, videos } = await genererReponseAgriBot(userText);
+      setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite, videos }]);
     } catch (error) {
       const erreur = lang === 'wo'
         ? "Njumtukaay bi jamewul. Wax ko beneen yoon walla wax 77 458 37 79."
@@ -210,6 +211,23 @@ const AIChatPage: React.FC = () => {
                               Sources : {Array.from(new Set(m.sources.map(s => s.source))).join(', ')}
                             </span>
                           )}
+                        </div>
+                      )}
+                      {m.role === 'model' && m.videos && m.videos.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {m.videos.map((v, vi) => (
+                            <a
+                              key={vi}
+                              href={v.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors"
+                            >
+                              🎥 {v.langue === 'wo'
+                                ? (lang === 'wo' ? 'Xoolal widewo bi' : 'Voir la vidéo (wolof)')
+                                : 'Voir la vidéo'}
+                            </a>
+                          ))}
                         </div>
                       )}
                     </div>

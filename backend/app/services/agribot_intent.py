@@ -8,8 +8,15 @@ MOTS_HORS_SUJET = {
     "musique", "acteur", "chanteur", "série", "netflix",
 }
 
+# "mon sol" retiré (4e revue AgriBot, re-test 2026-09-25) : bug réel trouvé sur
+# "Comment rendre mon sol fertile pour l'oignon ?" — une question générique
+# (sans user_id ni resume_session) classée à tort "parcelle" juste à cause de
+# "mon sol", d'où un "vous n'avez pas de diagnostic" collé devant une réponse
+# agronomique générale sans rapport avec un vrai diagnostic de parcelle. Les
+# autres formulations ("ma parcelle", "mon diagnostic"...) restent assez
+# spécifiques pour ne pas avoir ce problème.
 MOTS_PARCELLE = {
-    "ma parcelle", "mon champ", "mon sol", "on me conseille", "on me recommande",
+    "ma parcelle", "mon champ", "on me conseille", "on me recommande",
     "combien d'eau", "mon diagnostic", "ma culture", "mon itk", "mon analyse",
     "ma terre", "mon terrain",
 }

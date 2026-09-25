@@ -112,6 +112,35 @@ _MOTS_SAVOIR_LOCAL = (
 )
 
 
+_MOTIF_REPETITION = re.compile(r"(\b\w+\b)(?:[\s,]+\1\b){2,}", re.IGNORECASE | re.UNICODE)
+
+
+def contient_repetition_suspecte(texte: str) -> bool:
+    """Détecte une dégénérescence de génération — un même mot OU une même courte
+    phrase (2 à 4 mots) répétés 3 fois ou plus. Mode d'échec réel trouvé en testant en
+    wolof (4e revue AgriBot, 2026-09-25) : ministral-8b-latest part en boucle sur cette
+    langue à plus faibles ressources pour lui — parfois un seul mot ("yuññu yuññu
+    yuññu..."), parfois une phrase entière légèrement reformulée à chaque répétition
+    ("Ndi jëgg naa dukku war a xeex... maadaa njoog njoog noo" / "...maadaa njokk
+    noo" / "...maadaa njokk noo"). La détection mot-à-mot seule ratait ce 2e cas ; un
+    comptage de n-grammes (2 à 4 mots) le couvre aussi, sans analyse sémantique."""
+
+    if _MOTIF_REPETITION.search(texte):
+        return True
+
+    mots = re.findall(r"\w+", texte.lower())
+    for taille_ngramme in (2, 3, 4):
+        if len(mots) < taille_ngramme * 3:
+            continue
+        compteur: dict[tuple[str, ...], int] = {}
+        for i in range(len(mots) - taille_ngramme + 1):
+            ngramme = tuple(mots[i : i + taille_ngramme])
+            compteur[ngramme] = compteur.get(ngramme, 0) + 1
+            if compteur[ngramme] >= 3:
+                return True
+    return False
+
+
 def contient_attribution_savoir_local(texte: str) -> bool:
     """Détecte une attribution à un "savoir local"/"les anciens"/"la tradition" —
     utilisé quand AUCUNE source [SAVOIR_LOCAL] n'a réellement été récupérée par le RAG

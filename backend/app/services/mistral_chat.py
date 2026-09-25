@@ -37,7 +37,14 @@ async def generer_reponse_chat(
     if not settings.mistral_api_key:
         raise ChatIndisponibleError("MISTRAL_API_KEY n'est pas configuré (.env).")
 
-    payload: dict = {"model": MISTRAL_CHAT_MODEL, "messages": messages}
+    # frequency_penalty : atténue un mode d'échec réel trouvé en testant le wolof (4e
+    # revue AgriBot, 2026-09-25) — ministral-8b-latest part parfois en boucle sur un
+    # seul mot ("yuññu yuññu yuññu..." répété des dizaines de fois), surtout observé
+    # sur cette langue à faibles ressources pour ce modèle. Ne garantit pas d'éliminer
+    # le problème (d'où le garde-fou déterministe côté agribot.py, voir
+    # agribot_postcontrole.py::contient_repetition_suspecte), mais réduit le risque
+    # sans coût pour le français.
+    payload: dict = {"model": MISTRAL_CHAT_MODEL, "messages": messages, "frequency_penalty": 0.4}
     if json_object:
         payload["response_format"] = {"type": "json_object"}
 

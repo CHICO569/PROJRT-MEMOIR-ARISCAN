@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ForeignKey, Numeric, Integer, Text, DateTime, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -179,6 +179,27 @@ class MessageAgriBot(Base):
     intention: Mapped[str | None] = mapped_column(Text, nullable=True)
     sources: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RessourceVideo(Base):
+    """Vidéos Access Agriculture en wolof/français (4e revue AgriBot, 2026-09-25) —
+    catalogue fourni par l'utilisateur (supabase/migrations/008_ressources_video.sql),
+    peuplée une fois par script, jamais par le backend à l'exécution. `theme`/`cultures`
+    sont utilisés par agribot_videos.py pour un matching par mots-clés déterministe
+    (pas d'embedding : 91 lignes, un simple index texte suffit)."""
+
+    __tablename__ = "ressources_video"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    titre: Mapped[str] = mapped_column(Text, nullable=False)
+    titre_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
+    theme: Mapped[str] = mapped_column(Text, nullable=False)
+    cultures: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    langue: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    url_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    licence: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class SavoirAvecScore(Base):

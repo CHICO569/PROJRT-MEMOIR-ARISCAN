@@ -26,25 +26,59 @@ from app.services.embeddings import generer_embedding
 CORPUS_DIR = Path(__file__).resolve().parent.parent / "data" / "AgriBot_Corpus"
 CATALOGUE = CORPUS_DIR / "catalogue_corpus.csv"
 
+# Bug réel trouvé en vérifiant les chunks après ingestion (4e revue, re-test après
+# coupure de courant 2026-09-25) : ce PDF a un encodage de police cassé — pypdf en
+# extrait 298756 caractères (donc jamais détecté "scanné" par le seuil de longueur
+# de _extraire_texte_pdfs.py), mais le texte est du charabia illisible
+# ("l'identification des prc.blèfm€fs plwtIDsalnit.airE~S..."), même avec fontTools
+# installé (testé). Ses 230 fragments déjà ingérés ont été supprimés de la base et son
+# .txt extrait a été retiré — exclu ici pour qu'une ré-exécution ne le réingère pas.
+DOCUMENTS_EXTRACTION_CORROMPUE = {"CIRAD_Guide_pratique_maraichage_Senegal.pdf"}
+
 TAILLE_CHUNK_CARACTERES = 1500
 CHEVAUCHEMENT_CARACTERES = 200
 
 
-def _decouper_bloc_brut(texte: str) -> list[str]:
-    """Filet de sécurité (bug réel trouvé en ingérant : CIRAD_Guide_pratique_
-    maraichage_Senegal.pdf s'est extrait en UN SEUL bloc de 298756 caractères, sans
-    saut de ligne exploitable sur tout le document — pypdf ne préserve pas toujours
-    les paragraphes selon la mise en page du PDF source). Un chunk de cette taille
-    dépasse la limite de l'API Mistral Embeddings (400 Bad Request) : re-découpage en
-    fenêtres fixes avec chevauchement, seulement quand le découpage par paragraphe
-    n'a produit aucun repère utilisable."""
+_MOTIF_FIN_PHRASE = re.compile(r"(?<=[.!?])\s+")
 
-    morceaux = []
-    debut = 0
-    while debut < len(texte):
-        fin = debut + TAILLE_CHUNK_CARACTERES
-        morceaux.append(texte[debut:fin].strip())
-        debut = fin - CHEVAUCHEMENT_CARACTERES
+
+def _decouper_bloc_brut(texte: str) -> list[str]:
+    """Filet de sécurité pour un bloc trop long sans saut de ligne exploitable (ex.
+    IFDC_Fiche1_Gestion_integree_fertilite_sols.pdf extrait en 1 seul paragraphe de
+    62118 caractères — pypdf ne préserve pas toujours les paragraphes selon la mise en
+    page du PDF source). Un chunk de cette taille dépasse la limite de l'API Mistral
+    Embeddings (400 Bad Request).
+
+    Bug réel trouvé en vérifiant les chunks après ingestion (re-test après coupure de
+    courant, 2026-09-25) : une 1ère version découpait par fenêtres de caractères FIXES,
+    coupant en plein milieu des mots/phrases ("...productrices;\\n• Producteurs et
+    produc" tronqué). Découpage par phrases ici (comme decouper_en_chunks le fait par
+    paragraphes), avec le même filet récursif si UNE SEULE phrase dépasse encore la
+    taille max (rarissime, mais possible sur une liste à puces sans ponctuation)."""
+
+    phrases = [p.strip() for p in _MOTIF_FIN_PHRASE.split(texte) if p.strip()]
+    morceaux: list[str] = []
+    morceau_courant = ""
+    for phrase in phrases:
+        if len(phrase) > TAILLE_CHUNK_CARACTERES:
+            # Toujours pas de repère exploitable (ex. liste à puces sans point final) —
+            # dernier filet : fenêtre fixe, seulement sur CETTE phrase isolée.
+            if morceau_courant:
+                morceaux.append(morceau_courant)
+                morceau_courant = ""
+            debut = 0
+            while debut < len(phrase):
+                fin = debut + TAILLE_CHUNK_CARACTERES
+                morceaux.append(phrase[debut:fin].strip())
+                debut = fin
+            continue
+        if morceau_courant and len(morceau_courant) + len(phrase) > TAILLE_CHUNK_CARACTERES:
+            morceaux.append(morceau_courant)
+            morceau_courant = phrase
+        else:
+            morceau_courant = f"{morceau_courant} {phrase}" if morceau_courant else phrase
+    if morceau_courant:
+        morceaux.append(morceau_courant)
     return [m for m in morceaux if m]
 
 
@@ -126,6 +160,10 @@ async def main() -> None:
     deja_ingeres = 0
 
     for row in rows:
+        if row["fichier"] in DOCUMENTS_EXTRACTION_CORROMPUE:
+            print(f"{row['fichier']} : extraction corrompue (encodage police cassé), ignoré définitivement.", flush=True)
+            ignores.append(row["fichier"])
+            continue
         if await _deja_ingere(row["fichier"]):
             print(f"{row['fichier']} : déjà ingéré, ignoré (reprise).", flush=True)
             deja_ingeres += 1

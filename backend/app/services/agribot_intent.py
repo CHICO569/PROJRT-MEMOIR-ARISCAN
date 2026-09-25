@@ -27,8 +27,15 @@ MOTS_PARCELLE = {
 # (session en cours ou compte réel) — l'utilisateur qui vient de voir son diagnostic
 # et demande "combien de semences" parle presque toujours DE SA parcelle, pas d'une
 # question agronomique générale.
+# "texture"/"le ph" ajoutés (4e revue, re-test 2026-09-25) : bug réel trouvé sur
+# "Quelle est la texture de mon sol ?" (utilisateur avec un vrai diagnostic en base) —
+# retomba en intention "agronomie" (donc RAG générique, ignorant complètement le
+# vrai diagnostic) après le retrait de "mon sol" de MOTS_PARCELLE (qui, lui, causait
+# un faux positif différent sur "comment rendre mon sol fertile" SANS diagnostic).
+# Ici même logique que semis/densité : "texture"/"le ph" seuls sont trop génériques
+# hors contexte, mais deviennent fiables dès qu'un vrai diagnostic existe.
 MOTS_GENERIQUES_PARCELLE_SI_CONTEXTE = {
-    "combien de semences", "semis", "plants", "densité", "densite",
+    "combien de semences", "semis", "plants", "densité", "densite", "texture", "le ph",
 }
 
 MOTS_SAVOIR_LOCAL = {

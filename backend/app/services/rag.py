@@ -116,6 +116,7 @@ async def rechercher_references_pertinentes(
             "document_titre": r.document_titre,
             "document_url": r.document_url,
             "organisme": r.organisme,
+            "zone": r.zone,
             "contenu": r.contenu,
             "similarite": round(1 - dist, 3),
         }

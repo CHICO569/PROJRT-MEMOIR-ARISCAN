@@ -63,10 +63,24 @@ MESSAGE_RENDEMENT_NON_FIABLE = {
 }
 
 
+def _libelle_source(r: dict) -> str:
+    """4e revue (2026-09-25) : le corpus institutionnel couvre des documents hors
+    Sénégal (RECA Niger, ICRISAT Afrique, CIRAD Afrique de l'Ouest...) — la source
+    affichée précise la zone dans ce cas (ex. "RECA Niger (Niger (Sahel))"), pour ne
+    pas laisser croire qu'une pratique validée ailleurs s'applique telle quelle au
+    bassin arachidier."""
+
+    base = r["organisme"] or r["document_source"]
+    zone = r.get("zone")
+    if zone and zone.strip().lower() not in ("sénégal", "senegal"):
+        return f"{base} ({zone})"
+    return base
+
+
 def _formater_references(refs: list[dict]) -> str | None:
     if not refs:
         return None
-    blocs = [f"[SCIENTIFIQUE] source={r['organisme'] or r['document_source']}\n{r['contenu']}" for r in refs]
+    blocs = [f"[SCIENTIFIQUE] source={_libelle_source(r)}\n{r['contenu']}" for r in refs]
     return "\n\n".join(blocs)
 
 
@@ -359,7 +373,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         reponse = f"{MESSAGE_PAS_DE_DIAGNOSTIC[payload.langue]} {reponse}"
 
     sources = [
-        {"source": r["organisme"] or r["document_source"], "niveau": "scientifique"} for r in references
+        {"source": _libelle_source(r), "niveau": "scientifique"} for r in references
     ] + [
         {"source": f"savoir local ({s['score_votes']} votes)", "niveau": "savoir_local"} for s in savoirs
     ]

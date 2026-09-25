@@ -1,0 +1,491 @@
+Estimation des besoins en eau 
+des principales cultures pluviales 
+en zone soudano-sahélienne 
+C. DANCETIE (1) 
+RÉSUl1lE - Le but poursuivi par l'auteur est de four­
+nir au lecteur une méthode suffisamment précise et relati­
+vement simple. pour déterminer les besoins en eau des 
+principales cultures, dam leurs diverses localisations géo­
+graphiques. Les étapes essentielles de cette détermina­
+tion reposent sur : 
+- la caracterisation de la demande evaporative (d'ordre 
+climatique) dans le temps et dans l'espace. par l'évapora­
+tion d'une nappe d'eau libre en bac normalisé classe A 
+(Ev. bac) ; 
+- le choix des coefficients culturaux K' = besoins en eau 
+{ou EThf)/Ev. bm::, lesquels sont variables selon les espèces 
+et les variétés et tout au long du cycle végétatif : 
+- le calcul des besoins en eau. par périodes de dix jours, 
+de la pluie de levée jusqu'à la récolte. 
+Les principales cultures abordées sont le mit le sorgho, le 
+maïs, le riz pluvial. l'arachide, le niébë, le soja, le coton­
+nier et la jachère d'herbe. Quelques applications relatives 
+à la connaissance des besoins en eau sont ensuite énumé­
+rées rapidement. le but ultime étant de parvenir à établir 
+un bilan hydrique complet faisant intervenir le climat, le 
+sol et ln. plante, en vue d'une meilleure gestion des res­
+sources hydriques. 
+Mors clés: Demande évaporntive. évapotranspiration, 
+besoins en eau. pluviométrie, bilan hydrique, simulation, 
+adaptation pédoclimatique. 
+Avertissement 
+Cet article fait suite à un document de travail écrit à 
+l'intention des chercheurs et des responsables du dévelop­
+pement agricole œuvrant au Sénégal, intitulé : « Méthode 
+pratique d'estimation des besoins en eau des principales 
+cultures pluviales au Sénégal "· Certains agronomes sou­
+haitaient que la portée de cette étude fût étendue à 
+l'ensemble de la zone soudano-sahélienne, sur le plan 
+méthodologique. Il reste entendu que la méthode propo­
+sée a surtout fait ses preuves au Sénégal et qu'il convien- , 
+drait de la tester dans les pays voisins. Il n'est pas évident 
+qu'aux extrémités de la zone mentionnée la demande éva­
+porative se caractérise de la même manière qu'au Séné­
+gal, ni que les cultures s'y comportent de façon identique. 
+L'auteur souhaite que, dans tous les pays concernés. 
+(1) Ingénieur agronome (INRA·IRA T) mis à la disposition de l'Institut 
+Sènégalais de Recherches Agricoles (ISRA), Centre National de 
+Recherches Agronomiques de Bambey. Sénégal. 
+L'AGRONOMIE TROPICALE 38 - -1-
+des mesures précises de besoins en eau se multiplient et 
+qu'elles soient mises chaque fois en relation avec des 
+mesures caractéristiques de la demande évaporative = éva­
+potranspiration potentielle d'un gazon de référence, éva­
+poration der eau libre dans un bac normalisé, données cli­
+matiques permettant de calculer l'évapotranspiration 
+potentielle par la formule de Penman, etc. Des expéri­
+mentations plus nombreuses et plus solides s'imposent. 
+en vue de généraliser avec une précision suffisante et dans 
+un secteur suffisamment vaste. les résultats obtenus ponc­
+tuellement. 
+Introduction 
+Ce document est destiné aux agronomes de la recherche 
+et du développement intéressés par une estimation simple 
+et rapide des besoins en eau des principales cultures plu­
+viales. Cette connaissance pourra être utilisée à des fins 
+telles que : 
+- le contrôle tout au long de la saison des pluies de l'ali­
+mentation hydrique des cultures soumises aux aléas plu­
+viométriques. pour une meilleure compréhension et éva­
+luation des rendements ; 
+- les choix concernant l'adaptation aux conditions pédo­
+climatiques des principales 
+espèces et variétés créées ou 
+introduites localement. en vue de l'élaboration de cartes 
+de répartition variétale : 
+- le choix de techniques culturales visant à une meilleure 
+utilisation des disponibilités hydriques : 
+- la satisfaction des besoins en eau de chaque culture, 
+lorsqu'il est possible de pratiquer l'irrigation en complé­
+ment des pluies (doses et fréquence des apports). 
+Pour bîen appréhender les modalités d'alimentation 
+hydrique des cultures, il ne suffit pas de se fonder sur la 
+seule pluviométrie et sur la connaissance des besoins en 
+eau ; il faut faire intervenir aussi les caractéristiques du 
+réservoir-sol. Il sera donc nécessaire d'avoir une idée cor­
+recte de la capacité de rétention (pratiquement, la quan­
+tité d'eau. en mm. qui peut être stockée dans une tranche 
+de sol d'épaisseur donnée et utilisée avec profit par la 
+culture). Par ailleurs, la profondeur du <~ réservoir utile ,, 
+pour les plantes est sous la dépendance de la dynamique 
+de l'enracinement et tout simplement des contraintes 
+d'ordre pédologique. 
+Ainsi. en sol non limitant, le mil peut utiliser l'eau du 
+sol sur une profondeur allant juqu'à 180 à 200 cm et l'ara­
+chide sur une profondeur pouvant atteindre 120 cm, La 
+quantité d'eau utile pour les cultures. sur une épaisseur de 
+sol d'un mètre. peut varier par exemple entre 45 mm pour 
+des sols très sablem de type dunaire et 120 mm ou plus. 
+pour des sols restant de nature sableuse mais. contenant 
+nettement plus d'èlêments fins. comme les sols beiges ou 
+rouges du plateau casamançais. Lorsque la pluviosité 
+excède brutalement tes capacités d'infiltration ou de 
+rétention. il y a ruissellement ou percolation : l'eau per­
+due pour la culture se retrnuve heureusement dans les 
+couches profondes (alimentation hydrique des arbres). 
+dans [es nappes ou dans les dépressions. ce qui n'est pas 
+dénué d'intérêt pratique. 
+Ces quelques remarques faites. notre but n'est pas de 
+détailler les problèmes d'alimentation hydrique et nous 
+renverrons les lecteurs intéressës à la liste bibliographique, 
+qui déborde nettement le sujet traité. Chacun devra adap­
+ter avec discernement les résultats de cette étude à ses 
+préoccupations particulières : la détermination des 
+besoins en eau n'est qu'un premier stade d'une connais~ 
+sance bien plus vaste conduisant à une véritable maîtrise 
+agricole de l'eau. 
+Méthode d'estimation 
+des besoins en eau 
+Pour détenniner les besoins en eau. on peut suivre les 
+étapes suivantes : 
+Préciser la demande évaporative 
+Généralités 
+La demande évaporative traduit l'ensemble des fac­
+teurs climatiques qui influent sur les pertes d'eau par éva­
+poration au niveau du sol ou d'une nappe d'eau libre. et 
+par transpiration au niveau des plantes. On peut l'appré­
+hender à partir des calculs ou des mesures d'ETP. L'ETP 
+est l'évapotranspiration potentielle d'un couvert veg6tal 
+homogène et dense. de type herbacé, bien approvisîonné 
+en eau et soumis aux seules contraintes d'ordre climatique 
+régional. Plusieurs procédés de mesure. d'èvaporation 
+peuvent donner aussi une idée de cette demande évapora­
+tive, en s'affranchissant des contraintes de sol et de maté­
+riel végétal ~citons. entre autres. les mesures d'évapora­
+tion Piche et celles d'évaporation d'eau libre en bacs: bac 
+normalisé classe A. bac enterré de type ORSTOM. bac 
+flottant. etc. 
+Pour diverses raisons, nous préférons (compte tenu de 
+notre expérience sénégalaise) mesurer l'évaporation 
+d'eau libre en bac normalisé classe A. instailé sur un sol nu 
+non arrosé. Des corrélations simples ou multiple<; peuvent 
+être établies pour calculer cette évaporation bac, dans les 
+l 
+j 
+postes où elle n'est pas directement mesurée. mais où l'on 
+dispose des données climatiques essentielles : pluviomé­
+trie, insolation ou rayonnement. vitesse du vent. tempé­
+rature, humidité relative. etc. Sur ce sujet précis, le lec­
+teur peut se reporter au.x documents de synthèse parus 
+dans la revue L'Agronomie tropicale {18. 20. 29. 38). 
+La demande évaporative varie dans un nième lieu en 
+fonction du temps : variations en cours d'année et d'une 
+année sur r autre ; elle varie aussi avec les zones climati­
+ques. d'une station à l'autre. La figure 1 traduit le gra­
+dient décroissant nord-sud de demande évaporative que 
+l'on observe par exemple au Sènégal : l'évaporation en 
+bac nom1alisé classe A est chiffrée à partir de corrélations 
+avec la pluviométrie, pendant l'hivernage. COCHEMÉ et 
+FR.Ai'l'QUIN (16) ont proposé ce genre de carte à l'échelle 
+de toute la zone semi-aride située au sud du Sahara. en 
+Afrique de l'Ouest ; la demande evaporative est traduite 
+par l'ETP calculee par la formule de Penman. Le projet 
+AGRH'\:1vlET (basé à Niarney'1 envisage d'actualiser 
+cette carte, dans la même région. 
+En ce qui concerne notre carte du Sénégal. il faut noter, 
+par rapport à une première ébauche. une modification 
+concernant la frange côtière. soumise sur 20 à 25 km à une 
+influence océanique très :marquée. On s'aperçoit ainsi 
+qu'à une même latitude les mesures d'évaporation 
+« bac >·sont êgales sur la côte à environ 0.8 fois celles que 
+l'on relève à l'intérieur des terres à quelque SO km. Ceci 
+ressort par exemple très bien de la comparaison de Barn· 
+bey et de Sangalkam ou Camberène sur la côte. 
+Les besoins en eau des differentes cultures retenues, le 
+plus souvent mo~surés à Bambey. sont bien sùr sous la 
+dépendance de ce gradient de demande évaporative. 
+Pour extrapoler ces mesures. on procède comme indiqué 
+ci-apr~s. en si.tuant la culture étudiée dans le temps (à par­
+tir de la date de semis} et dans respaœ. 
+1 Variations de la demande évaporative 
+! 
+dans Je temps 
+Dans une station centrale comme celle de Bambey. on 
+1 connaît l'évaporation'< bac,. en moyenne decadaire sur 
+1 onze ans nabl. n. 
+1 Tableau/ 
+l 1 
+i i Ju;, 
+' 1 
+I . 
+j · Juillet 
+Variations d'évaporation bac à Bambey 
+pendant la saison des pluies en mm/jour 
+(1971~1981). 
+j 1 i9.4i 
+1--;-g 
+3 8.9 
+\~ 11 .6,4 1 l~I 1*· 
+Août ! 2 j 6,1 1 Octobre 1 2 6,4' 
+3 5,7 3 6.9 
+L'AGRONOivITE TROPICALE 38 - 4 
+MAURITANIE 
+OC!OAN 
+Louga 
+• 3,5 (1,16f 
+a 
+Tivaouane 
+• 7.7 (1,05) SËNËGAL 
+Bambey • Dlourbel 
+7,3 (1,0/ • 7,1 {0.,9-~7)~-------------7-
+* Mbour _ 
+(0,77) ----­
+Kldira • 
+- ATLANTIQUE 
+Fatick • 
+7,0(0,96) Kaolack 
+• 6, 7 (0,92) Kaffrine 
+• 6,!l (0,93) 
+6.9 (0,95) 
+Tambacounda 
+• 5,7(0,78j MALI 
+~---::::---.~~~~~~~-s----
+• Kolda 
+4,ll(0,136) 
+* correction côtlilJo3 
+Fig. 1 : Carte des •·ariations de demande. évaporative (mm/jour) au Sénégal, pendant les mois d'hivernage (juin à octobre compris). 
+Période 1972-1976. 
+Cette demande évaporative peut varier d'une année sur 
+l'autre : en général de moins de 10 'Xi. comme le montre 
+le tableau Il, établi à partir de trois stations échelonnées 
+du nord au sud du Sénégal. Pour des travaux fins. il 
+Tableau 11 Ëvaporation en bac normalisé classe A, 
+· en mm/jour, au Sénégal pendant 
+la saison des pluies Qu in à octobre compris). 
+. 1 
+1973119741975 1976197711978 Moyenne Station 19711972 
+Nord 
+Gt.Jédé..casier - 9,9 10,0 3,6 8,9 1 9,0 . 9,3 11,1 9,5 
+FAO-OMVS - (1,04) (1,05) . (0,90) (0,93) (0,94) (0,97) (1,1(}) (1,00) 
+Centre 
+Bambey 7,2 6,8 7,2 7,3 , 6,9 7,3 7,5 6,7 7,1 
+CNRM3RA (1,01} (0,96) (1 ,01) (1,03) (0,97) (1,03) (l .09) '(OMl (1,00) 
+Sud i 
+Séta 4,9 5,2 4.7 4,714,!l 5,2 5,4 5,1 5,0 
+ISRA (0,98} i (1,04) (0,94) (0,94) (0,98) (1,04) (1,00) i (1,02) (1,00) 
+L'AGRONOMIE TROPICALE 33 - 4 
+convient d'utiliser la demande évaporative de l'année 
+même. mais pour des travaux généraux on peut se baser 
+sur une demande moyenne. On doit savoir que si la 
+demande évaporative varie de plus ou moins 10 °/o. les 
+besoins en eau varieront dans les mêmes proportions. 
+Dans le tableau; le chiffre entre parenthèses est un indice 
+caractérisant l'année par rapport à la moyenne de toutes 
+les années de mesure. 
+Variations géographiques 
+de la demande évaporative 
+Au Sénégal, le gradient de demande évaporative, for­
+tement lié à la pluviométrie moyenne de chaque site, 
+s'exprime par un coefficient se rapportant à la station 
+agronomique centrale de Bambey. Sur la figure 1, chaque 
+station est caractérisée par son évaporation <' bac ,, 
+moyenne pendant la saison des pluies et par le coefficient 
+mentionné ci-dessus. Ainsi. à Podor où cette évaporation 
+moyenne est de 10.3 mm/jour, le coefficient 1,41 veut dire 
+que cette évaporation est 1.41 fois cel1e de Bambey (7 ,3 
+, mm/jour}. Pratiquement, on utilisera le tableau III. 
+Tableau Il! Coefficients traduisant la demande 
+évaporative par rapport à Bambey, 
+au cours de la saison des pluies, au Sénégal. 
+Podor 1,41 Bakel 
+1 1 
+0,96 Koungheu! 0.84 
+Guédé 1 ,40 ! Kidlra 0,92 SinthioJM. Q,82 
+Dagan a 1,30 Dakar· 0,80 îambacounda 0,78 
+Rîchard-To!I 1,30 Mbour• 0,77 Maka 
+Saint Louis~ 1,05 Thiès 0,98 Missirah 
+Louga 1,16 Tliiénaba 0,99 Vélrngara 
+Linguère 1,14 Band la 0,98 Kédougou 
+Daflra 1,15 Fatick 0,96 Séfa 
+i 
+Kaédi 1.19 Kaolack 0,92 Bignona (Mauritanie) 
+Matam ·1,15'· Gossas 0,95 ZigtJinchor 
+nvaouane 1,05 Kaffrlne 0.9J Kolda 
+Bambey 1,00 Darou 0,88 Oussouye 
+. Diourbel jo.9? J ~~l_oro d~ ~ip 0,85 CapSkirîng 
+' ,~ 
+~-.:;tatJons cotier _s cw:rigees. 
+Déterminer les coefficients culturaux 
+tout au long du cycle de végétation 
+0,80 
+0,78 
+0,78 
+0,66' 
+--0,6?. 
+0.67 
+0.64
+0.66 
+:0,62 
+0,6Di 
+Le coefficient cultural K' est pour nous le rapport entre 
+les besoins en eau mesures au champ et l\§yaporat!on en 
+bac normaiisé classe A (installé sur un sol nu. non irrigué) 
+pendant la mème période. la décade en roccurence. On 
+pourrait se rapporter de la mème façon à l'ETP mesur~e 
+ou calculée : K = besoins en eau/ETP, 
+Ainsi. au Sénegal tout au moin;. l'ETP mesuréë sur 
+gazon est êgalè. en müyenne sur trois stations située:; au 
+nord. au centre et au suà du pay;. à 0, 78 fois revaporation 
+« bac "' pendant la saison des pluies et à 0.65 pendant la 
+saison sèche \.29\. La FAO C.5 J ptéconi.se de son coté 
+l'ETP calculée par la formule de Penman comme rdé· 
+rence de demande évaporative : c"est aussi la pŒition 
+adoptée par k projet AGRHY'.\ŒT !Niamey). Le plus 
+souvent, H est relativement facile de p::ts-;er de K à K" et 
+vîce·versa. Pour l'analyse critique de œs référentiels. on 
+peut consulter. entre autres documènts. la thèse de Riou 
+121), [MBERNO~ et Al'CtŒ~THALER 1-l3i. qui comparent 
+l'ETP Penman et l'évaporation du bjc A. t:n région tropi­
+cale. 
+Les besoins en eau ont été mesures en diverses stations 
+agronomiques d'Afrique de \'Oue>t francophone : i.l 
+convient de mentionner les dispositifs de:: mesure installés 
+p~r 1'IRAT et pris en charge de plus en plus par des orga· 
+msmes de œcherch.~ nationaux. au Niger. en I-·Iaute· 
+\'o\t21. au Sénègal. au nord de la Càt-.; d'hoire. 
+Au Sénégal. les besoins en eau ont eté mesures à partir 
+de bilans hydriques au champ effectués avec un lmmidi­
+mdre à neutrons et le plus souvent avec un minimum de 
+quatre ri§pétitions lCV de \'ordre de 6 à lO '\!sur un cvde 
+de culture entierL A la rigueur. trois répétitions p~ur­
+raient suffh:e. compte tenu de la précision souhaitée et des 
+précautions indispensables à pœndre. Quand les pluies 
+sont limitées. les sols relativement homogènes et pro­
+fonds. les tubes d'accès profonds (4 m). l'irrigation soi­
+gnée et bien contrôlée. les parcelles nhdêes. etc .. le bilan 
+hydrique en place donne d'excellents rèsultats. A Barn­
+bey (Sénégal i. bilan hydrique et evapotranspiromètres 
+(cuves de végétation de -î m~) ont donné des résultats très 
+voisins et finalement la méthode du bilan hydrique a été 
+retenue. Dan;; d'autres ~ituations. quand il pleut trop par 
+exemple (Djibeloren Casamance. Sénégal l. seuls.les êva­
+potranspirornètœs ont pu ètre utilises. Lc::s techniques 
+retenues sont détaillées dans les nombreuses publications 
+ponctuelles citées. Citons aussi d'autres méthodes, 
+comme celle de lïrrigamètre au Niger (TiHabery), qui 
+consistent à effectuer des irrigations très bien contrôlées 
+(on réajuste chaque fois le niveau des rése!Ves en eau du 
+sol à un niveau Jegèremem inférieur à celui de la capacite 
+de rétention du sol préalablement trè"> bien déterminée, 
+ceci pour éviter toute percolation intempestive). La 
+mahodologie de la me5Ure mèrne des besoins en eau ne 
+fait pas l'objèt de cette publication : elle est liée aux 
+conditions de sol. de climat, de culture rencontrées et aux 
+moyens disponibles ; rien ne peut être systématisé dans 
+ce domaine. 
+Les résultats sont donnes dans lès tableaux qui suivent 
+et il appartient à chaque utilisateur de retenir les coeffi­
+cients de la varietê et de la zone les plus proches de celle 
+qu'il étudie. 
+Des coefficients obtenus pour une culture donnée en 
+zone soudanienne sud ne sont pas forcément les mèmes 
+que ceux obtenus en zone sahélienne à une latitude très 
+differente. De mème. on peut hésüer à transposer dans 
+un pays très continental comme le Niger, des coefficients 
+mesurès.dans un pays bordé par !'Océan comme le SénegaL 
+La généralisation d'une méthode de détermination des 
+besoins en eau. basée sur l'utilisation des coefficients 
+culturaux, suppose que le domaiœ de validité géogra­
+phique de ces coefficients soit précisé. Cette vérification 
+n"est pas simple et nécessite que l'on fasse simultanément, 
+dans des stations situées à une mème latitude, mai"> à des 
+longitudes différentes d'une part. et d'autre part à la 
+même longitude, mais à de;; latitudes différentes. des 
+mesures de besoins en eau d'une variètè identique et 
+d'évaporation en bac nonnalise classe A ; culture et bac 
+d'évaporation devront etre gérés de façon -;trictement 
+semblablë en chacun des lieux retenus ; ce travail est 
+envisagé en collaboration entre le Sénégal. le Mali. la 
+Haute-Volta et le Niger. En attendant que cette vérifica­
+tion expérimentale soit faite. nous nous contenterons de 
+faire un inventaiœ aussi complet que possible des princi­
+paux résultats obtenus sur les cultures pluviales de la zone 
+soudano-sahélienne (tabL IV'I. 
+L" AGRONOMIE TROPICALE 38 - ..\ 
+Tabteav 1v Coefficients K' = Besoins en eau/Ev. bac normalisé classe A 
+obtenus en Afrique de l'Ouest francophone 
+sur mil, sorgho, maïs, riz pluvial, arachide, niébé, soja, cotonnier et jachère d'herbe. 
+i----~-~---,-Oéca-· """Tde_s_e\..,..llll!OO!_, o.-s_d'o-,1dr-re~-.-----.-----.--.-----1Total) RimdememakgJha r Pluvio. 
+1 l 2 3 4 5 6 7 1 8 
+9 10 11 ! 12 cyie 1 00~~~se :U~~l~e 1 mm 
+MIL 
+lrrig. 
+mm 
+Consom. 
+totale mm O!Jservations 
+MlLSANIO 1 ! (1) 2 035 (1) 13 95(} (1) 399 (1) 215 1 (1) 562 : 
+120jours . 
+Bambey/Sènegal 
+1976{1)et197712) 
+0,21 0,30 0,45 0,68 0,90 1,05 1,16 1,19!1,18 1,06 0,00 0,75 0,76 
+1 (2) 1 623 (2) 14 425 (2) 374 (2) 2831 (2) 628 
+MlLSOUNA 
+OO jours 
+Barn bey/Sénégal 
+197J(1)et1974(2J 
+MILNAINGAM 
+75jours 
+Bambey/Sénégal 
+1974 (1) et 1975 (2) 
+(1) 2 690 (1) 6 BBO (1) 400 (1) 
+: 0,31 0.42 0,68 1,02 1,10 1.08 0,92 0,84 0,78 - - - 0,73 
+(2) 2 948 (2) 5 760 (2) 492 (2) 
+(1) 2 151 (1) 5 940 (1) 447 (1) 
+0,45 0,55 0,75 0,95 0,95 0.BO 0,70 0,6!3 - - - - 0,65 
+1 (5fl (2) l 721 (2) 5 65{J (2) 510 (2) 
+68 i (1) .!17 
+73 (2) 416 
+51 (1) 320 
+() (2) 327 
+P3KOLO ' : 
+. 1 
+104jours 0,40: 0,48 ! 0,52 0,68 0,75 0,82 0,82 OJ4 0,65 0.54 0.46 - 0.62 2 230 1 9000 210 400 630 
+TiUabel'flNiger 1972 ! i 
+SORGHO 
+137"62 ! 0,80 
+133jours . 10,52 0,54 0,60 0,62 0,70 0,75 0,80 0,84 0,84 0,8410,84 à 0.70 
+Tillabery/Niger 1972, 0,40 
+137-62 1 ' : 1 
+110 jours ; 0,4010,60 \ 0,80 1, 10 1,20 1,20 1,20 1,20 1.10 0,90 0,70 - 0,95 
+MaradliNlger (5ans)1 , . 
+1~ . 
+150 jours ! . 1 il 
+0 ·~2 
+Mogtédo/Hle·Volta 0,60 0,70 0,76 • 0,88 1,04 1, 12 1,24 1,24 1,00 0,92 0,92 a 0,91 
+19G8 , 0,70 
+2 890 
+potentiel 
+de 
+4 000 
+1525 ! 
+i 
+CE67 
+i~~:y/SOOégal 0,37 0,44 0,50 •
+0,88 0,9ô 0,90 0,82 0,78 0,68 - I. -
+2 000 
+à2 500 i 
+- o,7o solsableux, 
+V- ? : ! · 
+FAO-OMVS • Riohard-T oll/Sén. 0,30 I D.55 ! 0,80 0,80 0,80 0,80 0,80 O,BO - I - - - -
+1972 1 1 
+~::: 1 1 i ;l: i 
+~~~~ !o.76Jo,84,o,92l1.10 1,20 1,26 1,26 1,20 1,00 o,68 - - (o.ez 
+Mogtédo/Hte-Volta ] l 
+: : 1 
+1008 . i 1 1 
+BDS 1 1 ' ! , 110joors i · 1 
+Barnbey/Sénégal 0,39 . 0,45 , 0,50 0,58 0, 7 4 0, 79 0,93 0,93 0,91 O,B6 o,66 - 0,70 
+1975 1 1 : : 
++fumier ; 
+détruit 1 
+et 
+MAKA 
+Guédé/Sénégal 
+FAO-OMVS 
+van 
+0,30 0,40 0,64 0,85 0,90 0,90 O,B5 i 0,80 0,62 0,45 - - 0,67 1 280 l 
+L'AGRONOMIE TROPICALE 38 - ..+ 
+? 
+? 
+? 
+et 
+? 
+273 1 630 
+582 1 à 
+i 250 
+701 ! 
+juin à ? 
+octobre 
+542 0 
+l - -
+Ouin à 
+· octobre) 
+:12Benmai 
+124 1 
+lrèsarlde ' 
+? 
+? 
+! 
+1 Fréquence 
+845 ! d'imgalion 
+1 insuffisante

@@ -157,6 +157,10 @@ class ReferenceInstitutionnelle(Base):
     document_titre: Mapped[str | None] = mapped_column(Text, nullable=True)
     document_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     organisme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Zone géographique du document (4e revue, migration 009) — le corpus couvre des
+    # documents hors Sénégal (RECA Niger, ICRISAT Afrique...) ; affiché dans la source
+    # citée quand != Sénégal, voir _formater_references dans routers/agribot.py.
+    zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     contenu: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)

@@ -369,13 +369,16 @@ const AnimatedRoutes: React.FC = () => {
             agent) — afficherait un résultat divergent du vrai backend. Fichier
             conservé sur disque, non supprimé ; à rebrancher sur POST /api/itk plus
             tard si une UI dédiée est nécessaire. */}
-        {/* Renommé depuis "/admis" : ce composant (AdminDashboardPage.tsx) est en réalité une
-            page Academy/LMS (copie interne de AcademyPage.tsx, à ne pas confondre avec le
-            fichier orphelin pages/AcademyPage.tsx), pas un vrai tableau de bord admin — et
-            n'a aucun contrôle d'accès par rôle. Il n'était lié depuis aucun menu ; laissé
-            accessible en direct par URL pour l'instant, à trancher (vrai admin ? fusionner
-            avec AcademyPage.tsx ? supprimer ?) plus tard. */}
-        <Route path="/formations" element={user?.role === 'admin' ? <PageTransition><AdminDashboardPage /></PageTransition> : <Navigate to="/" />} />
+        {/* Renommé depuis "/admis" : ce composant (AdminDashboardPage.tsx) est en réalité
+            une page Academy/LMS ("pages/AcademyPage.tsx" mentionné dans un ancien
+            commentaire n'existe pas dans ce dépôt), pas un vrai tableau de bord admin.
+            Restriction role==='admin' retirée (2026-10-02, décision explicite de
+            l'utilisateur) : la page héberge maintenant aussi les tutoriels des tests
+            pédologiques manuels (LAB_STEPS, voir components/LabSteps.tsx), destinés à
+            une lecture libre par n'importe quel utilisateur — le générateur de cours IA
+            et le catalogue vidéo restent sur la même page, désormais accessibles aussi.
+            Toujours aucun lien de menu (accessible par URL directe uniquement). */}
+        <Route path="/formations" element={<PageTransition><AdminDashboardPage /></PageTransition>} />
       </Routes>
     </AnimatePresence>
   );

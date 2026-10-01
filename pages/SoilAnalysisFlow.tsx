@@ -9,6 +9,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
+import { LabStepModal } from '../components/LabSteps';
 
 const MotionDiv = motion.div as any;
 const MotionButton = motion.button as any;
@@ -98,6 +99,10 @@ const SoilAnalysisFlow: React.FC = () => {
   const [infiltrationMmH, setInfiltrationMmH] = useState('');
   const [ressuyage, setRessuyage] = useState<'rapide' | 'moyen' | 'lent' | ''>('');
   const [couleurSol, setCouleurSol] = useState('');
+  // Modale "Comment faire ce test ?" (2026-10-02) — ids LAB_STEPS à afficher, ou null
+  // si fermée. Tableau pour couvrir le cas "texture au toucher" (boudin+boule+trace,
+  // 3 tests pour 1 seul champ de saisie).
+  const [labStepModal, setLabStepModal] = useState<string[] | null>(null);
   // Résultat réel combiné (fusion + ITK), remplace les données fictives de small-result/small-anomaly.
   const [diagnosticData, setDiagnosticData] = useState<any>(null);
   const [erreurDiagnostic, setErreurDiagnostic] = useState<string | null>(null);
@@ -839,7 +844,16 @@ const SoilAnalysisFlow: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-4 mb-8">
                 <div className="space-y-1">
-                  <label className="text-[8px] font-black text-gray-400 uppercase">Texture au toucher</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[8px] font-black text-gray-400 uppercase">Texture au toucher</label>
+                    <button
+                      type="button"
+                      onClick={() => setLabStepModal(['boudin', 'boule', 'trace'])}
+                      className="text-[8px] font-black uppercase tracking-widest text-[#7B4B2A] hover:text-[#1B4332] underline underline-offset-2 flex-shrink-0"
+                    >
+                      Comment faire ce test ?
+                    </button>
+                  </div>
                   <select
                     value={textureManuelle}
                     onChange={e => setTextureManuelle(e.target.value as any)}
@@ -908,21 +922,19 @@ const SoilAnalysisFlow: React.FC = () => {
               </p>
 
               <div className="space-y-6">
-                {/* Test de sédimentation (bouteille) — contenu repris du "Laboratoire
-                    de poche" (KnowledgePage.tsx, LAB_STEPS) : même objectif/méthode/
-                    résultats attendus, pour que ce test retrouve son explication
-                    complète au moment où l'utilisateur décide vraiment de le faire. */}
+                {/* Tutoriels (objectif/méthode/résultats) déplacés dans le composant
+                    partagé components/LabSteps.tsx (2026-10-02) — avant, ce texte était
+                    dupliqué ici en version reformulée, séparément de LAB_STEPS dans
+                    KnowledgePage.tsx. "Comment faire ce test ?" ouvre la même modale
+                    que le test est présent ou non dans l'ancien Laboratoire de poche
+                    (ressuyage y était absent, il est maintenant dans la source commune). */}
                 <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
-                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">1. Test de la bouteille (sédimentation)</p>
-                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : estimer les proportions sable / limon / argile</p>
-                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
-                    Méthode : mets du sol dans une bouteille transparente, ajoute de l'eau, secoue fort et laisse reposer 24h.
-                  </p>
-                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
-                    <li>Bas (sable) : se dépose en quelques secondes</li>
-                    <li>Milieu (limon) : couche intermédiaire après quelques heures</li>
-                    <li>Haut (argile) : reste en haut, eau trouble longtemps</li>
-                  </ul>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-xs font-black uppercase text-[#1B4332]">1. Test de la bouteille (sédimentation)</p>
+                    <button type="button" onClick={() => setLabStepModal(['bouteille'])} className="text-[9px] font-black uppercase tracking-widest text-[#7B4B2A] hover:text-[#1B4332] underline underline-offset-2 flex-shrink-0">
+                      Comment faire ce test ?
+                    </button>
+                  </div>
                   <div className="flex items-center gap-3">
                     <input
                       type="number" placeholder="% argile estimé (ex: 25)" value={sedimentationPct}
@@ -935,18 +947,13 @@ const SoilAnalysisFlow: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Test d'infiltration (Porchet simplifié) */}
                 <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
-                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">2. Test d'infiltration (Porchet)</p>
-                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : vérifier la capacité d'absorption de l'eau</p>
-                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
-                    Méthode : verse un verre d'eau sur le sol sec et observe la vitesse à laquelle elle disparaît.
-                  </p>
-                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
-                    <li>Rapide : sol sableux, absorption presque instantanée</li>
-                    <li>Moyenne : sol limoneux, infiltration régulière</li>
-                    <li>Lente : sol argileux ou compacté, l'eau stagne</li>
-                  </ul>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-xs font-black uppercase text-[#1B4332]">2. Test d'infiltration (Porchet)</p>
+                    <button type="button" onClick={() => setLabStepModal(['infiltration'])} className="text-[9px] font-black uppercase tracking-widest text-[#7B4B2A] hover:text-[#1B4332] underline underline-offset-2 flex-shrink-0">
+                      Comment faire ce test ?
+                    </button>
+                  </div>
                   <input
                     type="number" placeholder="Vitesse estimée en mm/h" value={infiltrationMmH}
                     onChange={e => setInfiltrationMmH(e.target.value)}
@@ -954,20 +961,13 @@ const SoilAnalysisFlow: React.FC = () => {
                   />
                 </div>
 
-                {/* Ressuyage — absent du Labo de poche (6 tests), ajouté ici car
-                    explicitement nommé méthodologie section 4.4 et déjà supporté par
-                    pedologique_agent.py (ressuyage rapide/moyen/lent). */}
                 <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
-                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">3. Observation du ressuyage</p>
-                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : drainage — vitesse de disparition de l'eau en surface</p>
-                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
-                    Méthode : observe la surface du sol quelques heures après une pluie ou un arrosage abondant.
-                  </p>
-                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
-                    <li>Rapide : disparaît en moins d'1h — sol filtrant, sableux</li>
-                    <li>Moyen : disparaît en quelques heures — sol équilibré</li>
-                    <li>Lent : stagne plus d'une journée — sol compact/argileux</li>
-                  </ul>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-xs font-black uppercase text-[#1B4332]">3. Observation du ressuyage</p>
+                    <button type="button" onClick={() => setLabStepModal(['ressuyage'])} className="text-[9px] font-black uppercase tracking-widest text-[#7B4B2A] hover:text-[#1B4332] underline underline-offset-2 flex-shrink-0">
+                      Comment faire ce test ?
+                    </button>
+                  </div>
                   <div className="grid grid-cols-3 gap-3">
                     {(['rapide', 'moyen', 'lent'] as const).map(val => (
                       <button
@@ -981,18 +981,13 @@ const SoilAnalysisFlow: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Couleur du sol */}
                 <div className="bg-[#FDFCF8] border border-gray-100 rounded-3xl p-6">
-                  <p className="text-xs font-black uppercase text-[#1B4332] mb-1">4. Couleur du sol</p>
-                  <p className="text-[10px] font-black uppercase text-[#D4A373] tracking-widest mb-2">Objectif : indicateur direct de la matière organique</p>
-                  <p className="text-[11px] text-gray-500 font-medium mb-4 leading-relaxed">
-                    Méthode : observe la couleur du sol à la lumière naturelle du jour.
-                  </p>
-                  <ul className="text-[10px] text-gray-400 font-bold uppercase tracking-wide mb-4 space-y-1 list-disc list-inside">
-                    <li>Noir/foncé : riche en humus, très fertile</li>
-                    <li>Clair/gris : pauvre en nutriments ou mal drainé</li>
-                    <li>Rouge/ocre : riche en fer (souvent sol "Dior" au Sénégal)</li>
-                  </ul>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-xs font-black uppercase text-[#1B4332]">4. Couleur du sol</p>
+                    <button type="button" onClick={() => setLabStepModal(['couleur'])} className="text-[9px] font-black uppercase tracking-widest text-[#7B4B2A] hover:text-[#1B4332] underline underline-offset-2 flex-shrink-0">
+                      Comment faire ce test ?
+                    </button>
+                  </div>
                   <input
                     type="text" placeholder="Ex: noir foncé, rouge ocre, gris clair..." value={couleurSol}
                     onChange={e => setCouleurSol(e.target.value)}
@@ -2205,6 +2200,10 @@ const SoilAnalysisFlow: React.FC = () => {
 
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {labStepModal && <LabStepModal stepIds={labStepModal} onClose={() => setLabStepModal(null)} />}
+      </AnimatePresence>
     </div>
   );
 };

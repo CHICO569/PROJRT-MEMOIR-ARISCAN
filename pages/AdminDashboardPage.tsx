@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import BackButton from '../components/BackButton';
 import { AcademyVideo } from '../types';
 import { useAuth } from '../App';
+import { LabStepsExplorer } from '../components/LabSteps';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
@@ -288,6 +289,29 @@ const AcademyPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Laboratoire de poche (2026-10-02) : déplacé depuis KnowledgePage.tsx ("Savoirs
+          Locaux", qui reste un flux communautaire pur) — même composant que la modale
+          "Comment faire ce test ?" du flow de diagnostic (components/LabSteps.tsx), pas
+          de contenu dupliqué. Lecture libre, cohérent avec le retrait de la restriction
+          role==='admin' sur cette route (voir App.tsx). */}
+      <section className="mb-32">
+        <div className="bg-white rounded-[40px] md:rounded-[80px] border border-gray-100 shadow-5xl p-6 md:p-20 relative overflow-hidden">
+          <div className="max-w-4xl relative z-10 mb-10 md:mb-20">
+            <div className="flex items-center gap-4 bg-[#F8F6F2] px-6 py-3 rounded-full w-fit mb-6 md:mb-8 shadow-sm">
+              <Hand className="w-6 h-6 text-[#7B4B2A]" />
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#7B4B2A]">Expertise Terrain (Sans Capteur)</span>
+            </div>
+            <h2 className="text-4xl md:text-8xl font-black uppercase tracking-tighter leading-[0.85] mb-6 md:mb-8 text-gray-950">
+              Laboratoire <br /> <span className="text-[#D4A373]">de Poche.</span>
+            </h2>
+            <p className="text-base md:text-xl font-medium text-gray-500 leading-relaxed max-w-2xl">
+              Analysez la santé et la texture de votre sol manuellement grâce à ces 7 tests d'expertise pédologique simplifiés.
+            </p>
+          </div>
+          <LabStepsExplorer />
+        </div>
+      </section>
 
       {/* Video Player Modal Immersive Cinema Mode */}
       <AnimatePresence>

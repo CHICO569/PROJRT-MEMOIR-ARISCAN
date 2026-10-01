@@ -116,20 +116,28 @@ _MOTIF_REPETITION = re.compile(r"(\b\w+\b)(?:[\s,]+\1\b){2,}", re.IGNORECASE | r
 
 
 def contient_repetition_suspecte(texte: str) -> bool:
-    """Détecte une dégénérescence de génération — un même mot OU une même courte
-    phrase (2 à 4 mots) répétés 3 fois ou plus. Mode d'échec réel trouvé en testant en
-    wolof (4e revue AgriBot, 2026-09-25) : ministral-8b-latest part en boucle sur cette
-    langue à plus faibles ressources pour lui — parfois un seul mot ("yuññu yuññu
-    yuññu..."), parfois une phrase entière légèrement reformulée à chaque répétition
-    ("Ndi jëgg naa dukku war a xeex... maadaa njoog njoog noo" / "...maadaa njokk
-    noo" / "...maadaa njokk noo"). La détection mot-à-mot seule ratait ce 2e cas ; un
-    comptage de n-grammes (2 à 4 mots) le couvre aussi, sans analyse sémantique."""
+    """Détecte une dégénérescence de génération — un même mot répété consécutivement,
+    OU une même LONGUE phrase (6 à 8 mots) répétée 3 fois ou plus. Mode d'échec réel
+    trouvé en testant en wolof (4e revue AgriBot, 2026-09-25) : ministral-8b-latest part
+    en boucle sur cette langue à plus faibles ressources pour lui — parfois un seul mot
+    ("yuññu yuññu yuññu..."), parfois une phrase entière (~10-13 mots) répétée presque
+    verbatim plusieurs fois.
+
+    Bug réel trouvé en testant le diagnostic de maladies (2026-10-01) : une 1ère version
+    comptait des n-grammes de 2 à 4 mots, ce qui faisait un FAUX POSITIF sur une liste de
+    diagnostic différentiel parfaitement légitime — "Cela pourrait être le mildiou...
+    Cela pourrait être l'oïdium... Cela pourrait être la stemphyliose" répète la
+    transition courte "cela pourrait être" 3 fois, avec un contenu différent à chaque
+    fois (pas une dégénérescence). Les n-grammes courts font quasi-toujours ça sur une
+    énumération structurée. Relevé à 6-8 mots : une vraie dégénérescence répète un bien
+    plus long passage quasi mot pour mot, une énumération légitime ne répète jamais une
+    séquence aussi longue identique à l'identique."""
 
     if _MOTIF_REPETITION.search(texte):
         return True
 
     mots = re.findall(r"\w+", texte.lower())
-    for taille_ngramme in (2, 3, 4):
+    for taille_ngramme in (6, 7, 8):
         if len(mots) < taille_ngramme * 3:
             continue
         compteur: dict[tuple[str, ...], int] = {}

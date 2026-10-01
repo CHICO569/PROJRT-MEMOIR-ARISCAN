@@ -29,7 +29,15 @@ déjà en aval : routers/agribot.py::SEUIL_CONFIANCE_FORTE (0.85) force la fiabi
 affichée à "faible" + un avertissement explicite dès que la meilleure similarité
 retenue est sous ce 2e seuil, plus strict. Une question mal couverte n'est donc jamais
 silencieusement traitée comme fiable, même si elle passe ce premier filtre.
-"""
+
+Pas d'index ivfflat sur les colonnes embedding (retiré 2026-10-01, migration
+010_drop_ivfflat_indexes.sql) : recherche EXACTE par séquential scan. Bug réel trouvé
+en testant l'ingestion des fiches maladies tomate — l'index ivfflat existant (figé sur
+l'ancien corpus) ne retrouvait plus du tout des fragments récemment ajoutés pourtant
+parmi les plus pertinents (recherche approximative par clusters, pas réentraînée après
+ingestion). Le corpus (~2400 lignes) reste assez petit pour qu'une recherche exacte soit
+rapide — ne pas réintroduire ivfflat sans un vrai REINDEX après CHAQUE ingestion future
+(ou basculer vers HNSW si le corpus grossit significativement)."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,22 +100,45 @@ async def rechercher_savoirs_pertinents(
     ]
 
 
+MAX_FRAGMENTS_PAR_DOCUMENT = 2
+
+
 async def rechercher_references_pertinentes(
     db: AsyncSession, embedding_question: list[float], k: int = TOP_K_DEFAUT
 ) -> list[dict]:
     """Même principe que rechercher_savoirs_pertinents, sur le corpus institutionnel
-    (FAO/ISRA/DAPSA). Retourne une liste vide tant qu'aucun document n'a été ingéré
-    (scripts/ingest_references.py), ou si rien ne dépasse SEUIL_SIMILARITE — pas une
-    erreur, juste "pas d'information fiable sur ce point"."""
+    (FAO/ISRA/DAPSA + AgriBot_Corpus + fiches maladies). Retourne une liste vide tant
+    qu'aucun document n'a été ingéré, ou si rien ne dépasse SEUIL_SIMILARITE — pas une
+    erreur, juste "pas d'information fiable sur ce point".
+
+    Diversité par document (bug réel trouvé 2026-10-01, après l'ingestion des fiches
+    maladies tomate) : un gros document généraliste ("Cours ITK USSEIN 2025") peut
+    monopoliser TOUT le top-k à lui seul (6 de ses fragments dans le top 10 pour une
+    question sur les maladies de la tomate), reléguant une fiche maladie spécifique et
+    pertinente hors du top-5 réellement utilisé. On récupère plus de candidats que k,
+    puis on plafonne à MAX_FRAGMENTS_PAR_DOCUMENT par document_source avant de tronquer
+    à k — un seul document ne peut plus écraser toute la diversité des sources."""
 
     distance = ReferenceInstitutionnelle.embedding.cosine_distance(embedding_question)
     resultat = await db.execute(
         select(ReferenceInstitutionnelle, distance.label("distance"))
         .where(ReferenceInstitutionnelle.embedding.is_not(None))
         .order_by(distance)
-        .limit(k)
+        .limit(k * 4)
     )
     lignes = resultat.all()
+
+    lignes_diversifiees = []
+    compte_par_document: dict[str, int] = {}
+    for r, dist in lignes:
+        compte = compte_par_document.get(r.document_source, 0)
+        if compte >= MAX_FRAGMENTS_PAR_DOCUMENT:
+            continue
+        compte_par_document[r.document_source] = compte + 1
+        lignes_diversifiees.append((r, dist))
+        if len(lignes_diversifiees) >= k:
+            break
+    lignes = lignes_diversifiees
 
     return [
         {

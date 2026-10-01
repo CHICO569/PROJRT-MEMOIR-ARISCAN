@@ -13,7 +13,7 @@ import { AcademyVideo } from '../types';
 import { useAuth } from '../App';
 import { LabStepsExplorer } from '../components/LabSteps';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 const { useLocation } = ReactRouterDOM as any;
 const MotionDiv = motion.div as any;

@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     # database.py), pas le démarrage de l'app entière.
     database_url: str | None = None
     frontend_origins: str = "http://localhost:5173,http://localhost:3001"
+    # Test mobile via tunnel ngrok (2026-10-02) : un utilisateur réel sur un réseau
+    # différent (4G) ne peut pas atteindre "localhost" — on tunnelise le frontend via
+    # ngrok, dont le sous-domaine change à chaque redémarrage (offre gratuite). Plutôt
+    # que de mettre à jour frontend_origins à chaque fois, une regex couvre les
+    # domaines ngrok habituels (.ngrok-free.app, .ngrok-free.dev, .ngrok.io, .ngrok.app).
+    cors_origin_regex: str | None = r"https://.*\.ngrok(-free)?\.(app|dev|io)$"
     # Optionnel comme database_url : seules les routes RAG (agribot.py) en ont besoin,
     # le reste de l'app doit pouvoir démarrer sans. Mistral (pas Gemini) depuis le
     # 2026-09-16 — voir app/services/embeddings.py pour le pourquoi.

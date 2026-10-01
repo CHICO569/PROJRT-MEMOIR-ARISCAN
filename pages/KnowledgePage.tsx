@@ -14,7 +14,7 @@ import { useAuth } from '../App';
 const MotionDiv = motion.div as any;
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx/AIChatPage.tsx.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 // Correspond à SavoirAvecScoreRead côté backend (backend/app/schemas.py) — lecture
 // depuis la vue `savoirs_avec_score` (score = agrégation en temps réel des votes,

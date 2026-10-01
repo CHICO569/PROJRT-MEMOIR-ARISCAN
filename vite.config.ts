@@ -11,7 +11,21 @@ export default defineConfig(() => {
       host: '0.0.0.0',     // pour accepter les connexions externes
       allowedHosts: [
         'unphysiological-unweariedly-hailee.ngrok-free.dev' // ton URL Ngrok
-      ]
+      ],
+      // Test mobile via tunnel ngrok (2026-10-02) : le compte ngrok gratuit ne permet
+      // qu'UN SEUL tunnel actif (ERR_NGROK_334 si on essaie d'en ouvrir un 2e pour le
+      // backend) — un téléphone en 4G ne peut de toute façon jamais joindre
+      // "localhost:8000" (ça désigne le téléphone lui-même, pas la machine de dev).
+      // Plutôt qu'un 2e tunnel, Vite relaie lui-même /api/* vers le vrai backend —
+      // un seul tunnel (le frontend) suffit. Actif avec VITE_API_BASE_URL='' dans
+      // .env.local (voir pages/*.tsx::API_BASE_URL, ?? au lieu de || pour que la
+      // chaîne vide soit respectée au lieu de retomber sur localhost:8000).
+      proxy: {
+        '/api': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+        },
+      },
     },
     plugins: [
       react(),

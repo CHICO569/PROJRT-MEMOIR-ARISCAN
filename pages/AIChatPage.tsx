@@ -25,7 +25,7 @@ interface ConversationResume {
 }
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx/SavoirsFormPage.tsx.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 // Refonte AgriBot 2026-09-24 : toute l'orchestration (classification d'intention,
 // contexte étiqueté par niveau de connaissance, garde-fou anti-hallucination,

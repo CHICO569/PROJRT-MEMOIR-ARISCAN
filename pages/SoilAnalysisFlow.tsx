@@ -17,7 +17,7 @@ const MotionButton = motion.button as any;
 // URL du backend FastAPI. En dur pour l'instant (pas de couche de config env
 // dédiée côté frontend) — à déplacer vers une variable d'environnement Vite
 // (VITE_API_BASE_URL) quand le backend sera déployé au-delà de localhost.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 // Coordonnées de repli si la géolocalisation navigateur est refusée/indisponible —
 // centre approximatif du bassin arachidier (Kaolack-Saloum), déjà utilisé comme point

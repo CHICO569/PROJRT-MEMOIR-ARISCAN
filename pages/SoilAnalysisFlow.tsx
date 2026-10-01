@@ -1289,9 +1289,10 @@ const SoilAnalysisFlow: React.FC = () => {
                           href={diagnosticData.itk.videos.irrigation.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors"
+                          title={diagnosticData.itk.videos.irrigation.titre}
+                          className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors max-w-full"
                         >
-                          🎥 Voir la vidéo
+                          <span className="truncate">🎥 {diagnosticData.itk.videos.irrigation.titre}</span>
                         </a>
                       )}
                     </div>
@@ -1313,9 +1314,10 @@ const SoilAnalysisFlow: React.FC = () => {
                           href={diagnosticData.itk.videos.fertilisation.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#7B4B2A]/10 text-[#7B4B2A] hover:bg-[#7B4B2A]/20 transition-colors"
+                          title={diagnosticData.itk.videos.fertilisation.titre}
+                          className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#7B4B2A]/10 text-[#7B4B2A] hover:bg-[#7B4B2A]/20 transition-colors max-w-full"
                         >
-                          🎥 Voir la vidéo
+                          <span className="truncate">🎥 {diagnosticData.itk.videos.fertilisation.titre}</span>
                         </a>
                       )}
                     </div>
@@ -1337,9 +1339,10 @@ const SoilAnalysisFlow: React.FC = () => {
                             href={diagnosticData.itk.videos.semis.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#D4A373]/10 text-[#D4A373] hover:bg-[#D4A373]/20 transition-colors"
+                            title={diagnosticData.itk.videos.semis.titre}
+                            className="mt-3 flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#D4A373]/10 text-[#D4A373] hover:bg-[#D4A373]/20 transition-colors max-w-full"
                           >
-                            🎥 Voir la vidéo
+                            <span className="truncate">🎥 {diagnosticData.itk.videos.semis.titre}</span>
                           </a>
                         )}
                       </div>

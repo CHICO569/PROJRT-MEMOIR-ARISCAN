@@ -413,11 +413,13 @@ const AIChatPage: React.FC = () => {
                               href={v.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors"
+                              title={v.titre}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors max-w-[260px]"
                             >
-                              🎥 {v.langue === 'wo'
-                                ? (lang === 'wo' ? 'Xoolal widewo bi' : 'Voir la vidéo (wolof)')
-                                : 'Voir la vidéo'}
+                              <span className="truncate">
+                                🎥 {v.titre || (lang === 'wo' ? 'Xoolal widewo bi' : 'Voir la vidéo')}
+                                {v.langue === 'wo' && lang !== 'wo' ? ' (wolof)' : ''}
+                              </span>
                             </a>
                           ))}
                         </div>

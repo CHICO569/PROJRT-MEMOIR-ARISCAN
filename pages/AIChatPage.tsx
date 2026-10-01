@@ -113,6 +113,13 @@ const AIChatPage: React.FC = () => {
   // vocale native pour écouter une réponse — fiable et déjà bien supportée en français.
   const [ecoute, setEcoute] = useState(false);
   const [lectureEnCours, setLectureEnCours] = useState<number | null>(null);
+  // Bug réel trouvé en test (2026-10-02) : "j'appuie sur l'enregistrement mais rien ne
+  // se passe" — le bouton ne donnait AUCUN retour visible en cas d'échec (permission
+  // micro déjà refusée pour cette origine, Chrome ne redemande alors jamais et échoue
+  // silencieusement ; ou recognition.start() qui lève une exception synchrone jamais
+  // attrapée, empêchant même setEcoute(true) de s'exécuter). Message d'erreur affiché
+  // explicitement selon le type d'échec, plutôt que de laisser l'utilisateur deviner.
+  const [erreurVocale, setErreurVocale] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
   const vocalDisponible = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
   const syntheseDisponible = typeof window !== 'undefined' && !!window.speechSynthesis;
@@ -123,20 +130,41 @@ const AIChatPage: React.FC = () => {
       recognitionRef.current?.stop();
       return;
     }
+    setErreurVocale(null);
     const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = 'fr-FR';
     recognition.continuous = false;
     recognition.interimResults = false;
+    // Attend la confirmation réelle du navigateur (pas juste l'appel à start()) avant
+    // d'afficher l'état "en écoute" — sinon le micro peut paraître actif alors qu'il a
+    // déjà échoué en coulisses.
+    recognition.onstart = () => setEcoute(true);
     recognition.onresult = (event: any) => {
       const transcript = event.results?.[0]?.[0]?.transcript;
       if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
     };
-    recognition.onerror = () => setEcoute(false);
+    recognition.onerror = (event: any) => {
+      setEcoute(false);
+      const code = event?.error;
+      setErreurVocale(
+        code === 'not-allowed' || code === 'permission-denied' || code === 'service-not-allowed'
+          ? "Accès micro refusé pour ce site — clique sur l'icône 🔒/caméra dans la barre d'adresse pour l'autoriser, puis réessaie."
+          : code === 'network'
+          ? "La reconnaissance vocale a besoin d'une connexion internet active."
+          : code === 'no-speech'
+          ? "Aucune voix détectée — réessaie en parlant juste après avoir cliqué."
+          : "Le micro n'a pas pu démarrer. Réessaie dans un instant."
+      );
+    };
     recognition.onend = () => setEcoute(false);
     recognitionRef.current = recognition;
-    recognition.start();
-    setEcoute(true);
+    try {
+      recognition.start();
+    } catch {
+      setEcoute(false);
+      setErreurVocale("Le micro n'a pas pu démarrer. Réessaie dans un instant.");
+    }
   };
 
   const lireReponseVocale = (texte: string, index: number) => {
@@ -514,20 +542,35 @@ const AIChatPage: React.FC = () => {
             </div>
           </div>
           <div className="flex-shrink-0 bg-white border-t border-gray-100 p-6 md:p-10">
+            {/* Indicateur d'enregistrement (2026-10-02) : le changement de couleur du
+                bouton micro seul n'était pas assez visible — demande explicite "une
+                chose qui montre que je suis en train d'enregistrer". */}
+            {ecoute && (
+              <div className="max-w-[1000px] mx-auto mb-3 flex items-center justify-center gap-2 text-red-600 font-black text-xs uppercase tracking-widest">
+                <span className="relative flex h-3 w-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                </span>
+                Enregistrement en cours...
+              </div>
+            )}
             <form onSubmit={handleSendMessage} className="max-w-[1000px] mx-auto relative group">
               <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder={ecoute ? "Je t'écoute..." : (lang === 'wo' ? "Laaj liy say xalaat..." : "Posez votre question (ex: Traitement Mildiou)...")} className={`w-full bg-gray-50 border-4 rounded-full pl-10 py-6 text-xl font-bold outline-none shadow-inner transition-colors ${lang === 'fr' && vocalDisponible ? 'pr-44' : 'pr-28'} ${ecoute ? 'border-red-400' : 'border-transparent focus:border-[#1B4332]'}`} />
               {lang === 'fr' && vocalDisponible && (
                 <button
                   type="button"
                   onClick={basculerEcouteVocale}
-                  title="Parler plutôt qu'écrire (français)"
-                  className={`absolute right-[88px] top-1/2 -translate-y-1/2 p-5 rounded-full shadow-xl transition-all ${ecoute ? 'bg-red-500 text-white animate-pulse' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                  title={ecoute ? "Arrêter l'enregistrement" : "Parler plutôt qu'écrire (français)"}
+                  className={`absolute right-[88px] top-1/2 -translate-y-1/2 p-5 rounded-full shadow-xl transition-all ${ecoute ? 'bg-red-500 text-white ring-4 ring-red-200 animate-pulse' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
                 >
                   <Mic className="w-6 h-6" />
                 </button>
               )}
               <button type="submit" disabled={isLoading || !input.trim()} className="absolute right-3 top-1/2 -translate-y-1/2 bg-[#1B4332] text-white p-5 rounded-full shadow-xl hover:bg-[#2D6A4F] disabled:opacity-20"><Send className="w-6 h-6" /></button>
             </form>
+            {erreurVocale && (
+              <p className="max-w-[1000px] mx-auto mt-3 text-xs font-bold text-red-600 px-4">{erreurVocale}</p>
+            )}
           </div>
         </>
       )}

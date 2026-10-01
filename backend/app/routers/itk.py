@@ -10,9 +10,10 @@ from app.agents.fertilisation_agent import calculer_fertilisation
 from app.agents.irrigation_agent import OpenMeteoError, calculer_besoin_irrigation
 from app.agents.semis_agent import calculer_semis
 from app.agents.validation_agent import valider_itk
-from app.database import get_db, obtenir_session
+from app.database import DatabaseIndisponibleError, get_db, obtenir_session
 from app.models import ITK, TracabiliteITK
 from app.schemas import ITKRequest, TracabiliteITKRead
+from app.services.itk_videos import video_fertilisation, video_irrigation, video_semis
 
 router = APIRouter(prefix="/api/itk", tags=["itk"])
 
@@ -188,6 +189,20 @@ async def post_itk(payload: ITKRequest) -> dict:
             db.add_all([TracabiliteITK(itk_id=itk_id, **ligne) for ligne in tracabilite])
             await db.commit()
 
+    # Suggestion vidéo contextuelle (2026-10-02) — une vidéo par section ITK réelle,
+    # pas un catalogue séparé (voir services/itk_videos.py). `obtenir_session()`
+    # plutôt que `Depends(get_db)` : cet endpoint doit continuer à fonctionner sans
+    # DATABASE_URL configuré (voir le reste de cette fonction, persistance déjà
+    # optionnelle) — une suggestion vidéo manquante n'est jamais bloquante.
+    videos = {"fertilisation": None, "irrigation": None, "semis": None}
+    try:
+        async with obtenir_session() as db_videos:
+            videos["fertilisation"] = await video_fertilisation(db_videos, fertilisation, payload.texture_finale, payload.langue)
+            videos["irrigation"] = await video_irrigation(db_videos, irrigation, payload.langue)
+            videos["semis"] = await video_semis(db_videos, code_culture, payload.langue)
+    except DatabaseIndisponibleError:
+        pass
+
     return {
         "diagnostic_utilise": {
             "texture_finale": payload.texture_finale,
@@ -203,6 +218,7 @@ async def post_itk(payload: ITKRequest) -> dict:
         "tracabilite": tracabilite,
         "erreurs": erreurs,
         "itk_id": itk_id,
+        "videos": videos,
     }
 
 

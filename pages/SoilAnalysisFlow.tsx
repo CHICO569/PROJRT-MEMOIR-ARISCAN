@@ -1284,6 +1284,16 @@ const SoilAnalysisFlow: React.FC = () => {
                       ) : (
                         <p className="text-[10px] font-bold text-gray-400 uppercase mt-3">Indisponible (voir erreurs)</p>
                       )}
+                      {diagnosticData?.itk?.videos?.irrigation && (
+                        <a
+                          href={diagnosticData.itk.videos.irrigation.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors"
+                        >
+                          🎥 Voir la vidéo
+                        </a>
+                      )}
                     </div>
                     <div className="p-6 bg-white rounded-3xl border border-gray-50 shadow-sm relative">
                       <span className="text-[8px] font-black text-[#7B4B2A] uppercase tracking-widest">🌿 Fertilisation</span>
@@ -1298,6 +1308,16 @@ const SoilAnalysisFlow: React.FC = () => {
                           {diagnosticData?.itk?.fertilisation?.mention || 'Recommandation indisponible.'}
                         </p>
                       )}
+                      {diagnosticData?.itk?.videos?.fertilisation && (
+                        <a
+                          href={diagnosticData.itk.videos.fertilisation.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#7B4B2A]/10 text-[#7B4B2A] hover:bg-[#7B4B2A]/20 transition-colors"
+                        >
+                          🎥 Voir la vidéo
+                        </a>
+                      )}
                     </div>
                     <div className="p-6 bg-white rounded-3xl border border-gray-50 shadow-sm relative flex flex-col justify-between">
                       <div>
@@ -1311,6 +1331,16 @@ const SoilAnalysisFlow: React.FC = () => {
                           </>
                         ) : (
                           <p className="text-[10px] font-bold text-gray-400 uppercase mt-3">Indisponible</p>
+                        )}
+                        {diagnosticData?.itk?.videos?.semis && (
+                          <a
+                            href={diagnosticData.itk.videos.semis.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full bg-[#D4A373]/10 text-[#D4A373] hover:bg-[#D4A373]/20 transition-colors"
+                          >
+                            🎥 Voir la vidéo
+                          </a>
                         )}
                       </div>
                     </div>

@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2, Menu, X, Plus, Search, Trash2 } from 'lucide-react';
+import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2, Menu, X, Plus, Search, Trash2, Mic, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { useAuth } from '../App';
@@ -100,6 +100,69 @@ const AIChatPage: React.FC = () => {
   const [conversations, setConversations] = useState<ConversationResume[]>([]);
   const [rechercheHistorique, setRechercheHistorique] = useState('');
   const [chargementConversation, setChargementConversation] = useState(false);
+
+  // Vocal, preuve de concept français uniquement (2026-10-02) — décision explicite :
+  // le wolof texte d'AgriBot est déjà fragile (ministral-8b-latest dégénère ou change
+  // carrément de langue sur des questions wolof, vérifié en testant plusieurs tailles
+  // de modèle Mistral, aucune n'étant fiable ni même accessible sur ce compte pour les
+  // plus grandes). Ajouter une couche vocale par-dessus une génération texte déjà
+  // instable serait un 2e point de rupture sur une base pas solide — le vocal reste
+  // donc français seulement, le wolof vocal est un axe "perspectives" pour le mémoire,
+  // pas une fonctionnalité du prototype. Web Speech API du navigateur (pas de nouveau
+  // modèle/dépendance serveur) : reconnaissance vocale native pour la saisie, synthèse
+  // vocale native pour écouter une réponse — fiable et déjà bien supportée en français.
+  const [ecoute, setEcoute] = useState(false);
+  const [lectureEnCours, setLectureEnCours] = useState<number | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const vocalDisponible = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const syntheseDisponible = typeof window !== 'undefined' && !!window.speechSynthesis;
+
+  const basculerEcouteVocale = () => {
+    if (!vocalDisponible) return;
+    if (ecoute) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = 'fr-FR';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript;
+      if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+    };
+    recognition.onerror = () => setEcoute(false);
+    recognition.onend = () => setEcoute(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setEcoute(true);
+  };
+
+  const lireReponseVocale = (texte: string, index: number) => {
+    if (!syntheseDisponible) return;
+    if (lectureEnCours === index) {
+      window.speechSynthesis.cancel();
+      setLectureEnCours(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(texte);
+    utterance.lang = 'fr-FR';
+    utterance.onend = () => setLectureEnCours(null);
+    utterance.onerror = () => setLectureEnCours(null);
+    window.speechSynthesis.speak(utterance);
+    setLectureEnCours(index);
+  };
+
+  // Nettoyage : pas de synthèse vocale qui continue après avoir quitté la page/changé
+  // de discussion, et pas de reconnaissance qui reste accrochée en arrière-plan.
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+      if (syntheseDisponible) window.speechSynthesis.cancel();
+    };
+  }, []);
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   // Bloc (pas expression) explicite : certains navigateurs/environnements renvoient
@@ -389,6 +452,17 @@ const AIChatPage: React.FC = () => {
                       <div className={`text-xl md:text-2xl leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'font-bold' : 'font-medium text-gray-800'}`}>
                         {m.text}
                       </div>
+                      {m.role === 'model' && lang === 'fr' && syntheseDisponible && (
+                        <button
+                          type="button"
+                          onClick={() => lireReponseVocale(m.text, i)}
+                          title={lectureEnCours === i ? 'Arrêter la lecture' : 'Écouter cette réponse'}
+                          className={`mt-3 inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full transition-colors ${lectureEnCours === i ? 'bg-[#1B4332] text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                        >
+                          {lectureEnCours === i ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                          {lectureEnCours === i ? 'Arrêter' : 'Écouter'}
+                        </button>
+                      )}
                       {m.role === 'model' && (m.sources?.length || m.fiabilite) && (
                         <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-1">
                           {m.fiabilite && (
@@ -441,7 +515,17 @@ const AIChatPage: React.FC = () => {
           </div>
           <div className="flex-shrink-0 bg-white border-t border-gray-100 p-6 md:p-10">
             <form onSubmit={handleSendMessage} className="max-w-[1000px] mx-auto relative group">
-              <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder={lang === 'wo' ? "Laaj liy say xalaat..." : "Posez votre question (ex: Traitement Mildiou)..."} className="w-full bg-gray-50 border-4 border-transparent focus:border-[#1B4332] rounded-full pl-10 pr-28 py-6 text-xl font-bold outline-none shadow-inner" />
+              <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder={ecoute ? "Je t'écoute..." : (lang === 'wo' ? "Laaj liy say xalaat..." : "Posez votre question (ex: Traitement Mildiou)...")} className={`w-full bg-gray-50 border-4 rounded-full pl-10 py-6 text-xl font-bold outline-none shadow-inner transition-colors ${lang === 'fr' && vocalDisponible ? 'pr-44' : 'pr-28'} ${ecoute ? 'border-red-400' : 'border-transparent focus:border-[#1B4332]'}`} />
+              {lang === 'fr' && vocalDisponible && (
+                <button
+                  type="button"
+                  onClick={basculerEcouteVocale}
+                  title="Parler plutôt qu'écrire (français)"
+                  className={`absolute right-[88px] top-1/2 -translate-y-1/2 p-5 rounded-full shadow-xl transition-all ${ecoute ? 'bg-red-500 text-white animate-pulse' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                >
+                  <Mic className="w-6 h-6" />
+                </button>
+              )}
               <button type="submit" disabled={isLoading || !input.trim()} className="absolute right-3 top-1/2 -translate-y-1/2 bg-[#1B4332] text-white p-5 rounded-full shadow-xl hover:bg-[#2D6A4F] disabled:opacity-20"><Send className="w-6 h-6" /></button>
             </form>
           </div>

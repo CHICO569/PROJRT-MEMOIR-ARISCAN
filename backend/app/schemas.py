@@ -29,6 +29,11 @@ class AgriBotRepondreRequest(BaseModel):
     # pour [DONNÉES_PARCELLE] au lieu de "la dernière analysée" — prépare un futur
     # sélecteur multi-parcelles côté frontend (pas encore construit aujourd'hui).
     parcelle_id: uuid.UUID | None = None
+    # Mémoire multi-tours (2026-10-01) : si fourni, charge l'historique récent de CETTE
+    # conversation pour qu'AgriBot comprenne "et pour le piment ?" sans tout répéter.
+    # Omis -> une nouvelle conversation est créée (son id est renvoyé dans la réponse,
+    # à renvoyer sur les messages suivants de la même discussion).
+    conversation_id: uuid.UUID | None = None
 
 
 class AgriBotChatRequest(BaseModel):

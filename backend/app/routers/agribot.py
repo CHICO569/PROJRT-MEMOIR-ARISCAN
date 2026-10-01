@@ -1,12 +1,14 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models import MessageAgriBot
+from app.models import Conversation, MessageAgriBot
 from app.schemas import AgriBotChatRequest, AgriBotRepondreRequest
 from app.services.agribot_contexte import analyser_texte_parcelle, recuperer_contexte_parcelle
+from app.services.agribot_conversation import charger_ou_creer_conversation
 from app.services.agribot_intent import detecter_intention
 from app.services.agribot_postcontrole import (
     contient_attribution_savoir_local,
@@ -177,6 +179,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         return {
             "reponse": MESSAGE_HORS_SUJET[payload.langue],
             "sources": [], "intention": intention, "fiabilite": None, "videos": [],
+            "conversation_id": str(payload.conversation_id) if payload.conversation_id else None,
         }
 
     blocs: list[str] = []
@@ -235,11 +238,26 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         return {
             "reponse": MESSAGE_HORS_SUJET[payload.langue],
             "sources": [], "intention": "hors_sujet", "fiabilite": None, "videos": [],
+            "conversation_id": str(payload.conversation_id) if payload.conversation_id else None,
         }
+
+    # Mémoire multi-tours (2026-10-01) : bug réel confirmé en lisant ce fichier —
+    # messages_agribot était écrit mais jamais relu nulle part, donc AgriBot ne se
+    # souvenait de rien d'un message à l'autre dans une même discussion ("et pour le
+    # piment ?" repartait de zéro). Seulement pour un utilisateur connecté
+    # (payload.user_id) : pas de persistance en Mode Démo, donc pas de conversation à
+    # charger non plus — cohérent avec la persistance messages_agribot déjà existante.
+    conversation_id = None
+    historique: list[dict] = []
+    if payload.user_id:
+        conversation_id, historique = await charger_ou_creer_conversation(
+            db, payload.user_id, payload.conversation_id, payload.question
+        )
 
     system_prompt = construire_prompt_systeme(payload.langue, blocs)
     messages = [
         {"role": "system", "content": system_prompt},
+        *historique,
         {"role": "user", "content": payload.question},
     ]
 
@@ -414,12 +432,22 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
 
     if payload.user_id:
         db.add_all([
-            MessageAgriBot(user_id=payload.user_id, role="user", contenu=payload.question),
             MessageAgriBot(
-                user_id=payload.user_id, role="assistant", contenu=reponse,
-                intention=intention, sources={"sources": sources},
+                user_id=payload.user_id, conversation_id=conversation_id,
+                role="user", contenu=payload.question,
+            ),
+            MessageAgriBot(
+                user_id=payload.user_id, conversation_id=conversation_id,
+                role="assistant", contenu=reponse,
+                intention=intention, sources={"sources": sources}, videos=videos,
             ),
         ])
+        await db.execute(
+            update(Conversation).where(Conversation.id == conversation_id).values(updated_at=func.now())
+        )
         await db.commit()
 
-    return {"reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite, "videos": videos}
+    return {
+        "reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite,
+        "videos": videos, "conversation_id": str(conversation_id) if conversation_id else None,
+    }

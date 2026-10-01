@@ -79,6 +79,11 @@ const AIChatPage: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // Mémoire multi-tours (2026-10-01) : conservé pour toute la session de chat en cours
+  // (reset au rechargement de la page) — renvoyé au backend sur chaque message suivant
+  // pour qu'AgriBot charge l'historique de CETTE discussion plutôt que de repartir de
+  // zéro. null au départ : le backend crée une nouvelle conversation au 1er message.
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -105,7 +110,7 @@ const AIChatPage: React.FC = () => {
   // Démo/sans compte, l'analyse n'est jamais persistée en base (voir
   // SoilAnalysisFlow.tsx::persistanceActive), donc le backend ne peut pas la
   // retrouver tout seul par user_id — resume_session comble ce cas précis.
-  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null; videos: any[] }> => {
+  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null; videos: any[]; conversationId: string | null }> => {
     const resumeSession = construireResumeDiagnostic(diagnosticData);
 
     const response = await fetch(`${API_BASE_URL}/api/agribot/repondre`, {
@@ -118,11 +123,15 @@ const AIChatPage: React.FC = () => {
         user_id: user && !isDemoMode ? user.id : null,
         langue: lang,
         resume_session: resumeSession,
+        conversation_id: conversationId,
       }),
     });
     if (!response.ok) throw new Error(`Backend AgriBot HTTP ${response.status}`);
     const data = await response.json();
-    return { texte: data?.reponse || '', sources: data?.sources || [], fiabilite: data?.fiabilite ?? null, videos: data?.videos || [] };
+    return {
+      texte: data?.reponse || '', sources: data?.sources || [], fiabilite: data?.fiabilite ?? null,
+      videos: data?.videos || [], conversationId: data?.conversation_id ?? null,
+    };
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
@@ -134,7 +143,8 @@ const AIChatPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { texte, sources, fiabilite, videos } = await genererReponseAgriBot(userText);
+      const { texte, sources, fiabilite, videos, conversationId: nouvelId } = await genererReponseAgriBot(userText);
+      if (nouvelId) setConversationId(nouvelId);
       setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite, videos }]);
     } catch (error) {
       const erreur = lang === 'wo'

@@ -167,21 +167,39 @@ class ReferenceInstitutionnelle(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Conversation(Base):
+    """Regroupement des messages AgriBot en discussions distinctes (2026-10-01, étape 1/2
+    : mémoire multi-tours d'abord — voir routers/agribot.py::post_repondre —, panneau
+    d'historique ensuite). `titre` par défaut généré depuis le début du 1er message."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    titre: Mapped[str] = mapped_column(Text, nullable=False, default="Nouvelle conversation")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MessageAgriBot(Base):
-    """Historique de conversation AgriBot (refonte 2026-09-24) — question et réponse
-    persistées en 2 lignes séparées (role user/assistant), pour donner un vrai
-    historique court au prompt système (voir services/agribot_contexte.py) au lieu de
-    repartir de zéro à chaque message. `intention`/`sources` uniquement renseignés sur
-    les lignes assistant."""
+    """Historique de conversation AgriBot (refonte 2026-09-24, étendu 2026-10-01) —
+    question et réponse persistées en 2 lignes séparées (role user/assistant), pour
+    donner un vrai historique court au prompt système (voir services/agribot_contexte.py)
+    au lieu de repartir de zéro à chaque message. `intention`/`sources`/`videos`
+    uniquement renseignés sur les lignes assistant. `conversation_id` regroupe les
+    messages d'une même discussion — nullable pour rester compatible avec les lignes
+    écrites avant cette colonne (migration 007, sans conversation_id)."""
 
     __tablename__ = "messages_agribot"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("conversations.id"), nullable=True)
     role: Mapped[str] = mapped_column(Text, nullable=False)
     contenu: Mapped[str] = mapped_column(Text, nullable=False)
     intention: Mapped[str | None] = mapped_column(Text, nullable=True)
     sources: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    videos: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

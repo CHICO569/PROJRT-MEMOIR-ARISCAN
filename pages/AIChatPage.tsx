@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2 } from 'lucide-react';
+import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2, Menu, X, Plus, Search, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { useAuth } from '../App';
@@ -16,6 +16,12 @@ interface Message {
   sources?: { source: string; niveau: string }[];
   fiabilite?: string | null;
   videos?: { titre: string; url: string; langue: string }[];
+}
+
+interface ConversationResume {
+  id: string;
+  titre: string;
+  updated_at: string;
 }
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx/SavoirsFormPage.tsx.
@@ -85,6 +91,15 @@ const AIChatPage: React.FC = () => {
   // zéro. null au départ : le backend crée une nouvelle conversation au 1er message.
   const [conversationId, setConversationId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Panneau d'historique (2026-10-01, étape 2/2) : même flag que SoilAnalysisFlow.tsx
+  // ("demo-1" n'est pas un UUID valide côté backend) — sans compte réel, rien n'est
+  // persisté donc il n'y a rien à lister.
+  const persistanceActive = !!user && !isDemoMode;
+  const [historiqueOuvert, setHistoriqueOuvert] = useState(false);
+  const [conversations, setConversations] = useState<ConversationResume[]>([]);
+  const [rechercheHistorique, setRechercheHistorique] = useState('');
+  const [chargementConversation, setChargementConversation] = useState(false);
 
   const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   // Bloc (pas expression) explicite : certains navigateurs/environnements renvoient
@@ -156,13 +171,103 @@ const AIChatPage: React.FC = () => {
     }
   };
 
+  // Panneau d'historique (2026-10-01, étape 2/2) — branché sur les nouvelles routes
+  // GET/DELETE /api/agribot/conversations* (backend/app/routers/agribot.py).
+  const chargerConversations = async () => {
+    if (!persistanceActive || !user) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/agribot/conversations?user_id=${user.id}`);
+      if (!res.ok) throw new Error();
+      setConversations(await res.json());
+    } catch {
+      setConversations([]);
+    }
+  };
+
+  const ouvrirHistorique = () => {
+    setHistoriqueOuvert(true);
+    chargerConversations();
+  };
+
+  const ouvrirConversation = async (id: string) => {
+    if (!user || chargementConversation) return;
+    setChargementConversation(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/agribot/conversations/${id}/messages?user_id=${user.id}`);
+      if (!res.ok) throw new Error();
+      const msgs = await res.json();
+      setMessages(msgs.map((m: any) => ({
+        role: m.role === 'user' ? 'user' : 'model',
+        text: m.contenu,
+        sources: m.sources,
+        fiabilite: m.fiabilite,
+        videos: m.videos,
+      })));
+      setConversationId(id);
+      setHistoriqueOuvert(false);
+    } catch {
+      // Conversation supprimée entre-temps ou inaccessible — on ne casse pas l'UI,
+      // la liste se rafraîchira au prochain chargerConversations().
+    } finally {
+      setChargementConversation(false);
+    }
+  };
+
+  const nouvelleConversation = () => {
+    setConversationId(null);
+    if (lang) startAgriBot(lang);
+    setHistoriqueOuvert(false);
+  };
+
+  const supprimerConversation = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!user) return;
+    if (!window.confirm('Supprimer cette discussion ?')) return;
+    try {
+      await fetch(`${API_BASE_URL}/api/agribot/conversations/${id}?user_id=${user.id}`, { method: 'DELETE' });
+    } catch {
+      // Si la suppression échoue réseau, le rechargement ci-dessous la remontrera
+      // encore dans la liste plutôt que de prétendre à tort qu'elle a disparu.
+    }
+    if (id === conversationId) nouvelleConversation();
+    chargerConversations();
+  };
+
+  // Aujourd'hui / Hier / 7 derniers jours / 30 derniers jours / Plus ancien — même
+  // découpage que les historiques de chat usuels (ChatGPT, etc.), calculé sur la date
+  // locale du navigateur.
+  const groupeDe = (dateIso: string): string => {
+    const jour = 86400000;
+    const d = new Date(dateIso);
+    const aujourd = new Date();
+    aujourd.setHours(0, 0, 0, 0);
+    const diff = (aujourd.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / jour;
+    if (diff <= 0) return "Aujourd'hui";
+    if (diff <= 1) return 'Hier';
+    if (diff <= 7) return '7 derniers jours';
+    if (diff <= 30) return '30 derniers jours';
+    return 'Plus ancien';
+  };
+
+  const conversationsFiltrees = conversations.filter(c =>
+    c.titre.toLowerCase().includes(rechercheHistorique.toLowerCase())
+  );
+  let dernierGroupeAffiche = '';
+
   return (
     <div className="fixed inset-0 bg-[#FDFCF8] flex flex-col z-[100]">
       <header className="flex-shrink-0 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between shadow-sm relative z-10">
-        <button onClick={() => navigate(-1)} className="p-3 bg-gray-50 rounded-2xl text-gray-900 hover:bg-gray-100 transition-all flex items-center gap-3">
-          <ArrowLeft className="w-5 h-5" />
-          <span className="text-[10px] font-black uppercase tracking-widest">Quitter Chat</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {lang && (
+            <button onClick={ouvrirHistorique} aria-label="Historique des discussions" className="p-3 bg-gray-50 rounded-2xl text-gray-900 hover:bg-gray-100 transition-all">
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          <button onClick={() => navigate(-1)} className="p-3 bg-gray-50 rounded-2xl text-gray-900 hover:bg-gray-100 transition-all flex items-center gap-3">
+            <ArrowLeft className="w-5 h-5" />
+            <span className="text-[10px] font-black uppercase tracking-widest hidden sm:inline">Quitter Chat</span>
+          </button>
+        </div>
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 bg-[#1B4332] rounded-xl flex items-center justify-center shadow-lg">
             <Bot className="w-6 h-6 text-white" />
@@ -173,6 +278,83 @@ const AIChatPage: React.FC = () => {
           <RefreshCw className="w-5 h-5" />
         </button>
       </header>
+
+      {/* Panneau d'historique (2026-10-01, étape 2/2) */}
+      <div
+        className={`fixed inset-0 bg-black/35 transition-opacity z-[110] ${historiqueOuvert ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+        onClick={() => setHistoriqueOuvert(false)}
+      />
+      <aside
+        aria-label="Historique des conversations"
+        className={`fixed top-0 left-0 bottom-0 w-[300px] max-w-[85vw] bg-white z-[120] shadow-2xl flex flex-col transition-transform duration-300 ease-out ${historiqueOuvert ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-gray-100">
+          <h2 className="font-black uppercase tracking-tighter text-lg text-gray-900">Mes discussions</h2>
+          <button onClick={() => setHistoriqueOuvert(false)} aria-label="Fermer" className="p-2 rounded-xl text-gray-400 hover:bg-gray-50 hover:text-gray-900 transition-all">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {!persistanceActive ? (
+          <p className="text-gray-400 text-sm text-center p-8">Connectez-vous pour retrouver vos discussions.</p>
+        ) : (
+          <>
+            <button
+              onClick={nouvelleConversation}
+              className="mx-4 mt-4 px-4 py-3 bg-[#1B4332] text-white rounded-2xl font-bold text-sm flex items-center gap-2 hover:bg-[#2D6A4F] transition-all"
+            >
+              <Plus className="w-4 h-4" /> Nouvelle discussion
+            </button>
+
+            <div className="relative mx-4 mt-3 mb-2">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={rechercheHistorique}
+                onChange={(e) => setRechercheHistorique(e.target.value)}
+                placeholder="Rechercher une discussion…"
+                className="w-full bg-gray-50 border border-gray-100 rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:border-[#1B4332]"
+              />
+            </div>
+
+            <div className="flex-grow overflow-y-auto px-2 pb-4">
+              {conversationsFiltrees.length === 0 ? (
+                <p className="text-gray-400 text-sm text-center p-8">Aucune discussion pour l'instant.</p>
+              ) : (
+                (() => {
+                  dernierGroupeAffiche = '';
+                  return conversationsFiltrees.map((c) => {
+                    const groupe = groupeDe(c.updated_at);
+                    const afficherGroupe = groupe !== dernierGroupeAffiche;
+                    dernierGroupeAffiche = groupe;
+                    return (
+                      <React.Fragment key={c.id}>
+                        {afficherGroupe && (
+                          <div className="text-[10px] font-black uppercase tracking-widest text-gray-400 px-3 pt-4 pb-1">{groupe}</div>
+                        )}
+                        <div
+                          onClick={() => ouvrirConversation(c.id)}
+                          className={`group flex items-center gap-2 px-3 py-2.5 rounded-xl cursor-pointer text-sm ${
+                            c.id === conversationId ? 'bg-[#1B4332]/10 font-bold' : 'hover:bg-gray-50'
+                          }`}
+                        >
+                          <span className="flex-1 truncate text-gray-800">{c.titre}</span>
+                          <button
+                            onClick={(e) => supprimerConversation(c.id, e)}
+                            aria-label="Supprimer"
+                            className="p-1.5 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </React.Fragment>
+                    );
+                  });
+                })()
+              )}
+            </div>
+          </>
+        )}
+      </aside>
 
       {!lang ? (
         <div className="flex-grow flex flex-col items-center justify-center p-6 bg-white overflow-y-auto">

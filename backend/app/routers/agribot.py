@@ -1,7 +1,8 @@
 import re
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -439,7 +440,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             MessageAgriBot(
                 user_id=payload.user_id, conversation_id=conversation_id,
                 role="assistant", contenu=reponse,
-                intention=intention, sources={"sources": sources}, videos=videos,
+                intention=intention, sources={"sources": sources}, videos=videos, fiabilite=fiabilite,
             ),
         ])
         await db.execute(
@@ -451,3 +452,72 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         "reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite,
         "videos": videos, "conversation_id": str(conversation_id) if conversation_id else None,
     }
+
+
+# Historique AgriBot, étape 2/2 (2026-10-01) — panneau latéral de navigation entre
+# discussions, après la mémoire multi-tours (étape 1, déjà en place ci-dessus).
+# Même pattern de confiance que TOUTES les autres routes de ce projet : user_id est un
+# paramètre de requête, pas un JWT Supabase vérifié côté serveur (aucune route de ce
+# backend ne le fait aujourd'hui — voir le TODO déjà existant sur
+# schemas.ParcelleCreate.user_id). La politique RLS posée en migration 011
+# (auth.uid() = user_id) protège un accès direct via l'API Supabase/PostgREST, pas ce
+# backend qui se connecte en direct à Postgres — cohérent avec l'état actuel du projet,
+# pas une régression introduite ici.
+
+@router.get("/conversations")
+async def lister_conversations(
+    user_id: uuid.UUID = Query(...), db: AsyncSession = Depends(get_db)
+) -> list[dict]:
+    resultat = await db.execute(
+        select(Conversation).where(Conversation.user_id == user_id).order_by(Conversation.updated_at.desc())
+    )
+    return [
+        {"id": str(c.id), "titre": c.titre, "updated_at": c.updated_at.isoformat()}
+        for c in resultat.scalars().all()
+    ]
+
+
+@router.get("/conversations/{conversation_id}/messages")
+async def lire_messages_conversation(
+    conversation_id: uuid.UUID, user_id: uuid.UUID = Query(...), db: AsyncSession = Depends(get_db)
+) -> list[dict]:
+    # Vérifie l'appartenance AVANT de lire les messages — un conversation_id qui
+    # n'appartient pas à user_id renvoie 404, jamais le contenu d'un autre utilisateur
+    # (même logique de non-confiance que agribot_conversation.py::charger_ou_creer_conversation).
+    proprietaire = await db.execute(
+        select(Conversation.id).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+    )
+    if proprietaire.first() is None:
+        raise HTTPException(status_code=404, detail="Conversation introuvable.")
+
+    resultat = await db.execute(
+        select(MessageAgriBot)
+        .where(MessageAgriBot.conversation_id == conversation_id)
+        .order_by(MessageAgriBot.created_at)
+    )
+    return [
+        {
+            "role": m.role,
+            "contenu": m.contenu,
+            "intention": m.intention,
+            "sources": (m.sources or {}).get("sources", []),
+            "videos": m.videos or [],
+            "fiabilite": m.fiabilite,
+        }
+        for m in resultat.scalars().all()
+    ]
+
+
+@router.delete("/conversations/{conversation_id}")
+async def supprimer_conversation(
+    conversation_id: uuid.UUID, user_id: uuid.UUID = Query(...), db: AsyncSession = Depends(get_db)
+) -> dict:
+    # delete ... where user_id=... (pas un select puis delete par id seul) : empêche un
+    # utilisateur de supprimer la conversation d'un autre en devinant son id.
+    resultat = await db.execute(
+        delete(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+    )
+    await db.commit()
+    if resultat.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Conversation introuvable.")
+    return {"ok": True}

@@ -200,6 +200,10 @@ class MessageAgriBot(Base):
     intention: Mapped[str | None] = mapped_column(Text, nullable=True)
     sources: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     videos: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # fiabilite (migration 012, 2026-10-01) : nécessaire pour réafficher à l'identique
+    # une ancienne conversation rouverte depuis le panneau d'historique — calculée à
+    # chaque réponse mais jamais persistée avant cette colonne.
+    fiabilite: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

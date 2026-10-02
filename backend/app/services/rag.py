@@ -40,6 +40,7 @@ rapide — ne pas réintroduire ivfflat sans un vrai REINDEX après CHAQUE inges
 (ou basculer vers HNSW si le corpus grossit significativement)."""
 
 from sqlalchemy import select
+from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ReferenceInstitutionnelle, SavoirAvecScore, SavoirEndogene
@@ -71,6 +72,7 @@ async def rechercher_savoirs_pertinents(
     resultat = await db.execute(
         select(SavoirEndogene, distance.label("distance"))
         .where(SavoirEndogene.embedding.is_not(None))
+        .options(defer(SavoirEndogene.embedding))
         .order_by(distance)
         .limit(k)
     )
@@ -123,6 +125,7 @@ async def rechercher_references_pertinentes(
     resultat = await db.execute(
         select(ReferenceInstitutionnelle, distance.label("distance"))
         .where(ReferenceInstitutionnelle.embedding.is_not(None))
+        .options(defer(ReferenceInstitutionnelle.embedding))
         .order_by(distance)
         .limit(k * 4)
     )

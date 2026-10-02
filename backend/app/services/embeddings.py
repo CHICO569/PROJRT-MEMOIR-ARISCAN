@@ -16,6 +16,7 @@ import asyncio
 import httpx
 
 from app.config import settings
+from app.services.http_client import obtenir_client_http
 
 MAX_TENTATIVES_429 = 5
 
@@ -52,17 +53,17 @@ async def generer_embedding(texte: str, *, task_type: str = "RETRIEVAL_DOCUMENT"
     # simplement ralentir.
     for tentative in range(MAX_TENTATIVES_429):
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    MISTRAL_EMBED_URL,
-                    headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
-                    json=payload,
-                )
-                if response.status_code == 429 and tentative < MAX_TENTATIVES_429 - 1:
-                    await asyncio.sleep(2 ** tentative)
-                    continue
-                response.raise_for_status()
-                break
+            response = await obtenir_client_http().post(
+                MISTRAL_EMBED_URL,
+                headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
+                json=payload,
+                timeout=timeout,
+            )
+            if response.status_code == 429 and tentative < MAX_TENTATIVES_429 - 1:
+                await asyncio.sleep(2 ** tentative)
+                continue
+            response.raise_for_status()
+            break
         except httpx.HTTPError as exc:
             raise EmbeddingError(f"Échec de l'appel à l'API Mistral Embeddings : {exc}") from exc
 

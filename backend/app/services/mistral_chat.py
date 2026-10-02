@@ -12,6 +12,7 @@ génération de chat."""
 import httpx
 
 from app.config import settings
+from app.services.http_client import obtenir_client_http
 
 MISTRAL_CHAT_URL = "https://api.mistral.ai/v1/chat/completions"
 # mistral-small-latest : x-ratelimit-limit-req-minute: 0 sur ce compte depuis le
@@ -49,13 +50,13 @@ async def generer_reponse_chat(
         payload["response_format"] = {"type": "json_object"}
 
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(
-                MISTRAL_CHAT_URL,
-                headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
-                json=payload,
-            )
-            response.raise_for_status()
+        response = await obtenir_client_http().post(
+            MISTRAL_CHAT_URL,
+            headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
+            json=payload,
+            timeout=timeout,
+        )
+        response.raise_for_status()
     except httpx.HTTPError as exc:
         raise ChatError(f"Échec de l'appel à l'API Mistral Chat Completions : {exc}") from exc
 

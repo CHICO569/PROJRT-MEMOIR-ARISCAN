@@ -18,6 +18,7 @@ from app.services.agribot_postcontrole import (
     contient_repetition_suspecte,
     nettoyer_markdown,
     retirer_phrases_suspectes,
+    retirer_semis_pluvial_incoherent,
     verifier_chiffres,
 )
 from app.services.agribot_prompt import PREFIXE_CONSEIL_GENERAL, construire_prompt_systeme
@@ -60,6 +61,12 @@ MESSAGE_DOSE_SANS_SOURCE = {
     "wo": "Dose bu wóor war na xam-xam ci suuf gi ak jëf yi — mënuma jox limu wóor lu ne baax. Def ab analyse sol walla laajal ab tekinisiye mbay.",
 }
 
+MESSAGE_DATE_SEMIS = (
+    "Pour la date de semis exacte, consultez le calendrier de votre itinéraire technique "
+    "AgriScan+ ou un agent ISRA/DRDR : la période indiquée par les sources ne correspond "
+    "pas à l'hivernage du bassin arachidier (juin à août)."
+)
+
 MESSAGE_RENDEMENT_NON_FIABLE = {
     "fr": f"{PREFIXE_CONSEIL_GENERAL} le rendement dépend de trop de facteurs (variété, saison, pratiques) pour être chiffré sans données réelles. Rapprochez-vous d'un technicien agricole ou consultez les statistiques DAPSA de votre région pour un ordre de grandeur fiable.",
     "wo": "Rendement bi war na ay xalaat yu bare (rawaan, jamono, jëf) ngir man a jox limu wóor. Laajal ab tekinisiye mbay.",
@@ -80,10 +87,17 @@ def _libelle_source(r: dict) -> str:
     return base
 
 
+def _avertissement_zone(r: dict) -> str:
+    zone = (r.get("zone") or "").strip().lower()
+    if zone and zone not in ("sénégal", "senegal") and "afrique de l'ouest" not in zone:
+        return " ATTENTION=source hors Sénégal, ses dates, calendriers, variétés et doses ne s'appliquent pas tels quels au Sénégal"
+    return ""
+
+
 def _formater_references(refs: list[dict]) -> str | None:
     if not refs:
         return None
-    blocs = [f"[SCIENTIFIQUE] source={_libelle_source(r)}\n{r['contenu']}" for r in refs]
+    blocs = [f"[SCIENTIFIQUE] source={_libelle_source(r)}{_avertissement_zone(r)}\n{r['contenu']}" for r in refs]
     return "\n\n".join(blocs)
 
 
@@ -382,6 +396,12 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     if not mode_conseil_general and reponse.lower().startswith(PREFIXE_CONSEIL_GENERAL.lower()):
         reponse = re.sub(rf"^{re.escape(PREFIXE_CONSEIL_GENERAL)}\s*", "", reponse, flags=re.IGNORECASE).strip()
 
+    semis_corrige = False
+    if not blocage_actif:
+        reponse, semis_corrige = retirer_semis_pluvial_incoherent(reponse)
+        if semis_corrige:
+            reponse = f"{reponse} {MESSAGE_DATE_SEMIS}".strip()
+
     reponse = nettoyer_markdown(reponse)
 
     # Revue 2026-09-24 (4e passe) : intention "parcelle" sans diagnostic -> on ne
@@ -423,7 +443,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             fiabilite = "faible"
             reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
 
-    if dose_bloquee or rendement_bloque or attribution_fabriquee or reponse_degeneree:
+    if dose_bloquee or rendement_bloque or attribution_fabriquee or reponse_degeneree or semis_corrige:
         fiabilite = "faible"
 
     # 4e revue (2026-09-25) : suggestion vidéo Access Agriculture, jamais pour un

@@ -9,10 +9,16 @@ ensuite, la réponse est quand même renvoyée à l'utilisateur plutôt que de l
 sans réponse — mieux vaut un risque résiduel signalé (voir agribot.py) qu'un échec dur."""
 
 import re
+import unicodedata
 
 
 def extraire_nombres(texte: str) -> set[str]:
-    return set(re.findall(r"\d+(?:[.,]\d+)?", texte.replace(" ", "")))
+    brut = set(re.findall(r"\d+(?:[.,]\d+)?", texte.replace(" ", "")))
+    # Séparateur de milliers : "2.000" (source) et "2 000"/"2000" (réponse) sont le même
+    # nombre — sans ça, le garde-fou signalait à tort un chiffre pourtant présent dans
+    # le contexte (bug réel 2026-10-08, rendement "2.000 à 2.500 kg/ha").
+    milliers = {re.sub(r"[.,]", "", n) for n in brut if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", n)}
+    return brut | milliers
 
 
 def nettoyer_markdown(texte: str) -> str:
@@ -158,3 +164,45 @@ def contient_attribution_savoir_local(texte: str) -> bool:
 
     texte_bas = texte.lower()
     return any(m in texte_bas for m in _MOTS_SAVOIR_LOCAL)
+
+
+# Bug réel trouvé 2026-10-08 : "semis pluvial entre le 10 et le 30 décembre" pour
+# Kaolack. Le chiffre ET le mois étaient bien présents dans le contexte (donc
+# verifier_chiffres ne pouvait rien voir) : le fragment venait d'une fiche de Madagascar
+# (Menabe, saison des pluies décembre-avril), mal étiquetée "Afrique". Un contrôle "le
+# mois existe dans le contexte" n'aurait pas détecté ce cas — d'où ce garde-fou métier
+# basé sur le calendrier agricole du bassin arachidier (hivernage mai-août).
+
+_MOIS = (
+    "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout",
+    "septembre", "octobre", "novembre", "decembre",
+)
+_MOIS_SEMIS_PLUVIAL_SENEGAL = {"mai", "juin", "juillet", "aout"}
+_MOTS_PLUVIAL = ("pluvial", "saison des pluies", "hivernage", "pluies")
+_MOTS_AUTRE_CYCLE = ("contre-saison", "contre saison", "decrue", "irrigu", "pepiniere", "repiquage")
+
+
+def _normaliser(texte: str) -> str:
+    return unicodedata.normalize("NFD", texte.lower()).encode("ascii", "ignore").decode()
+
+
+def _phrase_semis_pluvial_incoherente(phrase: str) -> bool:
+    p = _normaliser(phrase)
+    if not any(m in p for m in ("semis", "semer", "semez")):
+        return False
+    if not any(m in p for m in _MOTS_PLUVIAL) or any(m in p for m in _MOTS_AUTRE_CYCLE):
+        return False
+    cites = {m for m in _MOIS if re.search(rf"\b{m}\b", p)}
+    return bool(cites) and not cites & _MOIS_SEMIS_PLUVIAL_SENEGAL
+
+
+def retirer_semis_pluvial_incoherent(reponse: str) -> tuple[str, bool]:
+    """Retire les phrases qui situent un semis pluvial hors de l'hivernage sénégalais
+    (mai-août). Retourne (réponse nettoyée, True si au moins une phrase a été retirée).
+    Les semis de contre-saison/décrue/irrigués/pépinière sont exclus du contrôle."""
+
+    phrases = re.split(r"(?<=[.!?])\s+", reponse)
+    gardees = [p for p in phrases if not _phrase_semis_pluvial_incoherente(p)]
+    if len(gardees) == len(phrases):
+        return reponse, False
+    return " ".join(gardees).strip(), True

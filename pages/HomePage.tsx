@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
@@ -17,6 +17,57 @@ export const AgriScanLogo: React.FC<{ className?: string }> = ({ className }) =>
     <Scan className="w-1/2 h-1/2 text-[#D4A373]" />
   </div>
 );
+
+// Petite carte météo (remplace l'ancien module /meteo, supprimé à la demande de
+// l'utilisateur) : température et condition actuelles de Kaolack, via Open-Meteo
+// (gratuit, sans clé). L'ancienne carte affichait un "34" écrit en dur marqué "Live".
+const METEO_URL =
+  'https://api.open-meteo.com/v1/forecast?latitude=14.15&longitude=-16.07&current=temperature_2m,weather_code&timezone=Africa%2FDakar';
+
+const conditionMeteo = (code: number): string => {
+  if (code <= 1) return 'Ensoleillé';
+  if (code === 2) return 'Partiellement nuageux';
+  if (code === 3) return 'Nuageux';
+  if (code === 45 || code === 48) return 'Brouillard';
+  if (code >= 51 && code <= 57) return 'Bruine';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Pluie';
+  if (code >= 95) return 'Orage';
+  return 'Variable';
+};
+
+const CarteMeteo: React.FC = () => {
+  const [meteo, setMeteo] = useState<{ temp: number; condition: string } | 'erreur' | null>(null);
+
+  useEffect(() => {
+    const controle = new AbortController();
+    fetch(METEO_URL, { signal: controle.signal })
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then(d => setMeteo({ temp: Math.round(d.current.temperature_2m), condition: conditionMeteo(d.current.weather_code) }))
+      .catch(() => { if (!controle.signal.aborted) setMeteo('erreur'); });
+    return () => controle.abort();
+  }, []);
+
+  return (
+    <div className="md:col-span-1 bg-[#7B4B2A] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between text-white">
+      <div className="flex justify-between items-start">
+        <CloudSun className="w-10 h-10 text-white/60" />
+        <span className="text-xs font-bold text-[#D4A373]">Aujourd'hui</span>
+      </div>
+      <div className="mt-8">
+        {meteo && meteo !== 'erreur' ? (
+          <>
+            <div className="text-6xl md:text-7xl font-black leading-none tracking-tighter mb-2">{meteo.temp}°C</div>
+            <p className="text-sm font-semibold text-white/80">{meteo.condition} · Kaolack</p>
+          </>
+        ) : (
+          <p className="text-sm font-semibold text-white/80">
+            {meteo === 'erreur' ? 'Météo indisponible pour le moment' : 'Chargement de la météo…'}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -85,22 +136,7 @@ export default function HomePage() {
           </Link>
 
           {/* 2. MÉTÉO (1x1) */}
-          <Link 
-            to="/meteo"
-            className="md:col-span-1 bg-[#7B4B2A] rounded-[40px] md:rounded-[50px] p-8 flex flex-col justify-between group hover:brightness-110 transition-all text-white"
-          >
-            <div className="flex justify-between items-start">
-              <CloudSun className="w-10 h-10 text-white/60 group-hover:scale-110 transition-transform" />
-              <span className="text-[9px] font-black uppercase tracking-widest opacity-40">Live</span>
-            </div>
-            <div className="mt-8">
-              <div className="flex items-baseline gap-1 mb-2">
-                <span className="text-7xl font-black leading-none tracking-tighter">34</span>
-                <span className="text-xl font-black text-white/40">°</span>
-              </div>
-              <p className="text-[9px] font-black uppercase tracking-widest text-white/40">Précision Kaolack</p>
-            </div>
-          </Link>
+          <CarteMeteo />
 
           {/* 6. AGRIBOT (1x1) */}
           <Link 

@@ -495,16 +495,19 @@ const AIChatPage: React.FC = () => {
                         </button>
                       )}
                       {m.role === 'model' && (m.sources?.length || m.fiabilite) && (
-                        <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-2">
                           {m.fiabilite && (
-                            <span className={`text-[9px] font-black uppercase tracking-widest ${
-                              m.fiabilite === 'elevee' ? 'text-[#2D6A4F]' : m.fiabilite === 'moyenne' ? 'text-[#D4A373]' : 'text-gray-400'
+                            <span className={`inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider px-3 py-1.5 rounded-full ${
+                              m.fiabilite === 'elevee' ? 'bg-[#2D6A4F]/10 text-[#2D6A4F]' : m.fiabilite === 'moyenne' ? 'bg-amber-100 text-amber-700' : 'bg-red-50 text-red-600'
                             }`}>
+                              <span className={`w-2 h-2 rounded-full ${
+                                m.fiabilite === 'elevee' ? 'bg-[#2D6A4F]' : m.fiabilite === 'moyenne' ? 'bg-amber-500' : 'bg-red-500'
+                              }`} />
                               Fiabilité {m.fiabilite === 'elevee' ? 'élevée' : m.fiabilite}
                             </span>
                           )}
                           {m.sources && m.sources.length > 0 && (
-                            <span className="text-[9px] font-bold uppercase tracking-widest text-gray-400">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                               Sources : {Array.from(new Set(m.sources.map(s => s.source))).join(', ')}
                             </span>
                           )}

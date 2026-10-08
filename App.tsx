@@ -105,10 +105,10 @@ const Header: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-[100] bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800 transition-colors duration-300">
-      <div className="max-w-[1800px] mx-auto px-8 h-24 flex items-center justify-between gap-8">
+      <div className="max-w-[1800px] mx-auto px-4 sm:px-8 h-20 lg:h-24 flex items-center justify-between gap-3 sm:gap-8">
         <div className="flex items-center gap-6 shrink-0">
           <Link to="/" className="flex items-center space-x-2 group">
-            <span className="text-4xl font-black text-[#1B4332] dark:text-white leading-none tracking-tighter uppercase">
+            <span className="text-[28px] sm:text-4xl font-black text-[#1B4332] dark:text-white leading-none tracking-tighter uppercase">
               AGRISCAN<span className="text-[#D4A373]">+</span>
             </span>
           </Link>
@@ -128,12 +128,12 @@ const Header: React.FC = () => {
           </nav>
         </div>
 
-        <div className="flex items-center space-x-3 shrink-0">
+        <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
           {/* Theme Toggle Button */}
           <button
             onClick={toggleTheme}
             title={theme === 'light' ? "Passer en Mode Sombre" : "Passer en Mode Clair"}
-            className="p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
+            className="p-2.5 sm:p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
           >
             {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5 text-yellow-500" />}
           </button>
@@ -141,19 +141,19 @@ const Header: React.FC = () => {
           <button
             onClick={openKeySelector}
             title={isDemoMode ? "Mode Démo Gratuit" : "Mode Réel Actif"}
-            className={`p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 dark:bg-orange-950/20 text-orange-500 border-orange-100 dark:border-orange-900/30' : 'bg-green-50 dark:bg-green-950/20 text-green-600 border-green-100 dark:border-green-900/30'}`}
+            className={`p-2.5 sm:p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 dark:bg-orange-950/20 text-orange-500 border-orange-100 dark:border-orange-900/30' : 'bg-green-50 dark:bg-green-950/20 text-green-600 border-green-100 dark:border-green-900/30'}`}
           >
             <Key className="w-5 h-5" />
             <div className={`absolute top-2 right-2 w-2 h-2 rounded-full border border-white dark:border-gray-900 ${isDemoMode ? 'bg-orange-400' : 'bg-green-500 animate-pulse'}`} />
           </button>
 
           <div className="flex items-center gap-3">
-            <Link to="/profile" className="w-11 h-11 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
+            <Link to="/profile" className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
               P
             </Link>
           </div>
 
-          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-500 dark:text-gray-400">
+          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-2.5 sm:p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-500 dark:text-gray-400">
             {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
@@ -165,7 +165,7 @@ const Header: React.FC = () => {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="lg:hidden absolute top-24 left-0 w-full bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-2xl p-8 z-[99]"
+            className="lg:hidden absolute top-20 left-0 w-full bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-2xl p-8 z-[99]"
           >
             <div className="grid grid-cols-2 gap-4">
               {NAV_LINKS.map((link) => (

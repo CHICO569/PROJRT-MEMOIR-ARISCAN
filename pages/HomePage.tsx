@@ -68,7 +68,7 @@ export default function HomePage() {
                   <div className="w-2 h-2 bg-[#2D6A4F] rounded-full animate-pulse"></div>
                   <span className="text-[9px] font-black uppercase tracking-widest text-[#2D6A4F]">Diagnostic NPK</span>
                </div>
-               <h1 className="text-6xl md:text-8xl lg:text-9xl font-black uppercase tracking-tighter leading-[0.8] text-[#1B4332]">
+               <h1 className="text-6xl md:text-8xl lg:text-8xl 2xl:text-9xl font-black uppercase tracking-tighter leading-[0.8] text-[#1B4332]">
                   Analyse<br/>
                   <span className="text-[#D4A373]">Sols.</span>
                </h1>

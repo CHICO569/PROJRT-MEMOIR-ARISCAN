@@ -1,13 +1,35 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.config import settings
-from app.database import DatabaseIndisponibleError
+from app.database import DatabaseIndisponibleError, obtenir_session
 from app.routers import agribot, diagnostic, drone, historique, itk, parcelles, savoirs
+from app.services.embeddings import generer_embedding
 
-app = FastAPI(title="AgriScan+ API")
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Chauffe : les premières connexions (TLS Mistral, base) coûtent 2 à 10 s. Elles
+    # sont payées ici plutôt que par la première question d'un utilisateur. Best-effort :
+    # un échec est loggué mais n'empêche pas le démarrage.
+    try:
+        await generer_embedding("chauffe", task_type="RETRIEVAL_QUERY")
+        async with obtenir_session() as db:
+            await db.execute(text("select 1"))
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Chauffe au démarrage échouée (embedding ou base indisponible) : %s %s", type(exc).__name__, exc)
+    yield
+
+
+app = FastAPI(title="AgriScan+ API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

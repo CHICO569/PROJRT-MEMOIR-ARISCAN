@@ -253,9 +253,12 @@ const AIChatPage: React.FC = () => {
       if (nouvelId) setConversationId(nouvelId);
       setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite, videos }]);
     } catch (error) {
+      const indisponible = error instanceof Error && error.message.endsWith('HTTP 503');
       const erreur = lang === 'wo'
         ? "Njumtukaay bi jamewul. Wax ko beneen yoon walla wax 77 458 37 79."
-        : "Erreur de connexion. Réessaie dans un instant, ou appelle le 77 458 37 79.";
+        : indisponible
+          ? "Service momentanément indisponible, réessaie dans un instant."
+          : "Erreur de connexion. Réessaie dans un instant, ou appelle le 77 458 37 79.";
       setMessages(prev => [...prev, { role: 'model', text: erreur }]);
     } finally {
       setIsLoading(false);

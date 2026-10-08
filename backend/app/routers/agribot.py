@@ -235,7 +235,11 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         if intention == "savoir_local":
             savoirs = await rechercher_savoirs_pertinents(db, embedding_question)
     except (EmbeddingIndisponibleError, EmbeddingError):
-        pass  # RAG indisponible -> on répond avec ce qu'on a déjà (parcelle éventuelle), jamais une 500
+        # RAG indisponible : avec les données de la parcelle on peut encore répondre,
+        # mais sinon on ne bascule PAS en silence en "conseil général" sans sources (bug
+        # réel 2026-10-08 : réponse non sourcée juste après un redémarrage) — erreur claire.
+        if not a_contexte_parcelle:
+            raise HTTPException(status_code=503, detail="Service momentanément indisponible, réessayez.")
 
     blocs.append(_formater_references(references))
     blocs.append(_formater_savoirs(savoirs))

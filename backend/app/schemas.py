@@ -145,6 +145,11 @@ class EspeceObservee(BaseModel):
 
     espece: str
     confiance: float = Field(ge=0, le=1)
+    # "ia" : l'utilisateur a confirmé la 1re proposition du modèle (confiance = probabilité
+    # du modèle). "corrigee" : il a choisi une autre espèce ; le backend impose alors une
+    # confiance fixe (voir drone_ia_agent.CONFIANCE_ESPECE_CORRIGEE), quelle que soit la
+    # valeur envoyée.
+    source: Literal["ia", "corrigee"] = "ia"
 
 
 class FusionDiagnosticRequest(BaseModel):
@@ -159,13 +164,9 @@ class FusionDiagnosticRequest(BaseModel):
     # première fusion SoilGrids + photos + capteur, pour affiner le résultat.
     test_pedologique: TestPedologiqueInput | None = None
     mesures_capteur: CapteurMesuresInput | None = None
-    # Espèces repérées sur les photos importées (une entrée par photo).
+    # Espèces repérées sur les photos (une entrée par photo confirmée par l'utilisateur),
+    # seule entrée de l'Agent Drone/IA dans la fusion (parcours petite et grande surface).
     especes_observees: list[EspeceObservee] | None = None
-    # Agent Drone/IA = STUB (voir drone_ia_agent.py) : pas de vraie image à envoyer
-    # pour l'instant. simuler_drone_ia déclenche la simulation ; drone_ia_graine fixe
-    # le tirage aléatoire pour des tests reproductibles.
-    simuler_drone_ia: bool = False
-    drone_ia_graine: int | None = None
     # Optionnel : si fourni, le résultat est persisté dans la table `diagnostics`
     # (colonne zone_id, clé étrangère vers zones_homogenes). Omis -> comportement
     # inchangé, aucune écriture DB (voir database.obtenir_session).

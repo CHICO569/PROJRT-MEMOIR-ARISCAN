@@ -48,8 +48,6 @@ Agriscan+ est une application React/Vite conçue pour l’agriculture intelligen
   - Contenus sur la gestion de l’eau, les bio-pesticides, la rotation des cultures, la conservation et les techniques traditionnelles locales
   - Visualisation de ressources structurées, avec catégories et filtres
 
-- **Météo locale**
-  - Petite carte sur l'accueil : température et condition actuelles de Kaolack (Open-Meteo)
   - Mesures de température, humidité, vent, pluie et conditions climatiques
   - Conseils agricoles générés par IA pour l’irrigation, la protection contre le vent et l’atténuation de l’Harmattan
 

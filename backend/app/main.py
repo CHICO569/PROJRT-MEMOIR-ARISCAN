@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.config import settings
 from app.database import DatabaseIndisponibleError, obtenir_session
-from app.routers import agribot, diagnostic, drone, historique, itk, parcelles, savoirs
+from app.routers import agribot, analyse, diagnostic, drone, ia, historique, itk, parcelles, savoirs
 from app.services.embeddings import generer_embedding
 
 logger = logging.getLogger(__name__)
@@ -87,6 +87,8 @@ app.include_router(itk.router)
 app.include_router(agribot.router)
 app.include_router(historique.router)
 app.include_router(drone.router)
+app.include_router(ia.router)
+app.include_router(analyse.router)
 
 
 @app.get("/health")

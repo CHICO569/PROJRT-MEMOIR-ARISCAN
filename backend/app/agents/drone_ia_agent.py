@@ -45,6 +45,7 @@ TABLE_ESPECE_TEXTURE: dict[str, str | None] = {
     "Faidherbia_albida": "limoneux_fertile",
     "Anogeissus_leiocarpus": "limoneux",
     "Balanites_aegyptiaca": None,
+    "Acacia_tortilis": None,
 }
 
 # DBSCAN sur lat/lon en degrés décimaux (pas une vraie projection métrique — approxi-
@@ -107,8 +108,45 @@ def classifier_image_unique(image_bytes: bytes | None) -> dict:
         "statut": "ok",
         "espece_identifiee": espece,
         "score_classification": score,
+        "alternatives": pred.get("top3", []),
         "texture": {"classe": texture_indiquee},
         "niveau_confiance": niveau_confiance,
+    }
+
+
+def agreger_especes_observees(observations: list[dict]) -> dict | None:
+    """Agrège les espèces repérées sur plusieurs photos (une entrée {"espece",
+    "confiance"} par photo) en UN résultat Drone/IA au même format que
+    classifier_image_unique : l'espèce dominante (somme des confiances), sa confiance
+    moyenne et la texture qu'elle indique — jamais de texture si la confiance est
+    faible ou si l'espèce n'en indique pas. Retourne None si aucune photo exploitable."""
+
+    # Les photos où le modèle hésite (confiance "faible") ne comptent pas : elles
+    # diluaient l'espèce dominante avec du bruit. Si aucune photo n'est assez sûre, la
+    # source Drone/IA est simplement absente de la fusion (pas une texture inventée).
+    valides = [
+        o for o in observations
+        if o.get("espece") in ESPECES_VALIDES and _niveau_confiance(o["confiance"]) != "faible"
+    ]
+    if not valides:
+        return None
+
+    poids: dict[str, float] = {}
+    for o in valides:
+        poids[o["espece"]] = poids.get(o["espece"], 0.0) + o["confiance"]
+    espece = max(poids, key=poids.get)
+    confiances = [o["confiance"] for o in valides if o["espece"] == espece]
+    score = sum(confiances) / len(confiances)
+    niveau = _niveau_confiance(score)
+
+    return {
+        "source": "drone_ia",
+        "statut": "ok",
+        "espece_identifiee": espece,
+        "score_classification": round(score, 4),
+        "nb_photos": len(valides),
+        "texture": {"classe": TABLE_ESPECE_TEXTURE.get(espece) if niveau != "faible" else None},
+        "niveau_confiance": niveau,
     }
 
 

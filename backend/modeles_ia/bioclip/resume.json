@@ -1,0 +1,14 @@
+{
+  "modele": "BioCLIP (ViT-B/16) + régression logistique",
+  "images_train_val_test": [
+    855,
+    107,
+    107
+  ],
+  "zero_shot_accuracy": 0.3551,
+  "linear_probe_accuracy": 0.8972,
+  "linear_probe_top3_accuracy": 0.9907,
+  "linear_probe_f1_macro": 0.8983,
+  "meilleur_C": 3,
+  "temps_extraction_min": 3.7
+}

@@ -3,7 +3,7 @@ import React, { useState, useEffect, createContext, useContext } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import {
   Menu, X, Home, Map as MapIcon,
-  User as UserIcon, Key, Lightbulb,
+  User as UserIcon, Lightbulb,
   Sun, Moon, Sprout, Bot
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -98,7 +98,7 @@ const NAV_LINKS = [
 // --- HEADER ---
 const Header: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, logout, openKeySelector, isDemoMode, theme, toggleTheme } = useAuth();
+  const { user, logout, theme, toggleTheme } = useAuth();
   const location = useLocation();
 
   return (
@@ -118,7 +118,7 @@ const Header: React.FC = () => {
               <Link
                 key={link.path}
                 to={link.path}
-                className={`px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 dark:bg-gray-800 text-[#1B4332] dark:text-white' : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                className={`px-5 py-2.5 rounded-full text-[11px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 dark:bg-gray-800 text-[#1B4332] dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'}`}
               >
                 {link.name}
               </Link>
@@ -134,15 +134,6 @@ const Header: React.FC = () => {
             className="p-2.5 sm:p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
           >
             {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5 text-yellow-500" />}
-          </button>
-
-          <button
-            onClick={openKeySelector}
-            title={isDemoMode ? "Mode Démo Gratuit" : "Mode Réel Actif"}
-            className={`p-2.5 sm:p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 dark:bg-orange-950/20 text-orange-500 border-orange-100 dark:border-orange-900/30' : 'bg-green-50 dark:bg-green-950/20 text-green-600 border-green-100 dark:border-green-900/30'}`}
-          >
-            <Key className="w-5 h-5" />
-            <div className={`absolute top-2 right-2 w-2 h-2 rounded-full border border-white dark:border-gray-900 ${isDemoMode ? 'bg-orange-400' : 'bg-green-500 animate-pulse'}`} />
           </button>
 
           <div className="flex items-center gap-3">
@@ -231,6 +222,7 @@ const App: React.FC = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (session && session.user) {
           setUser(formatUser(session.user));
+          setDemoMode(false);
         }
       } catch (error) {
         console.error("Erreur récupération session:", error);
@@ -244,6 +236,11 @@ const App: React.FC = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && session.user) {
         setUser(formatUser(session.user));
+        // Un vrai compte connecté sort du mode démo : sans ça, isDemoMode restait à true
+        // (seule la clé AI Studio, retirée, le désactivait) et les fonctions réservées aux
+        // comptes réels (historique AgriBot, diagnostics enregistrés, parcelles) ne
+        // s'activaient jamais.
+        setDemoMode(false);
       } else if (event === 'SIGNED_OUT') {
         // Deconnexion reelle -> vider l'utilisateur. Mais Supabase declenche aussi ce
         // listener au montage avec event="INITIAL_SESSION" et session=null des qu'aucun
@@ -253,6 +250,7 @@ const App: React.FC = () => {
         // totalement blanc (if (!user) return null;) sans aucun message. On ne vide
         // donc plus l'utilisateur que sur une vraie deconnexion.
         setUser(null);
+        setDemoMode(true);
       }
       setLoadingSession(false);
     });

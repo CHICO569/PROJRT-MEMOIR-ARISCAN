@@ -5,9 +5,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.database import get_db, obtenir_session
 from app.agents.drone_ia_agent import ESPECES_VALIDES, traiter_batch_images
+from app.services.drone_inference_service import modele_disponible
 from app.models import ZoneHomogene
 
 router = APIRouter(prefix="/api/parcelles", tags=["drone"])
@@ -35,8 +35,8 @@ async def upload_images_drone(
     """Déclenche le vrai pipeline Drone/IA (méthodologie section 6.2) : classification
     par image + clustering spatial DBSCAN -> N zones homogènes créées en DB.
 
-    Mode dégradé (TÂCHE 1) : si aucun modèle Hugging Face n'est configuré
-    (HF_MODEL_ID) ET qu'au moins une image n'a pas d'espèce manuelle fournie, ne
+    Mode dégradé (TÂCHE 1) : si aucun modèle n'est disponible (BioCLIP local ou
+    HF_MODEL_ID) ET qu'au moins une image n'a pas d'espèce manuelle fournie, ne
     traite RIEN et renvoie la liste des espèces valides pour que le frontend propose
     une sélection manuelle par image, puis rappelle cet endpoint avec
     `especes_manuelles` rempli — plutôt que de traiter un lot partiellement avec des
@@ -63,7 +63,7 @@ async def upload_images_drone(
     else:
         manuelles_list = [None] * len(images)
 
-    if not settings.hf_model_id and any(m is None for m in manuelles_list):
+    if not modele_disponible() and any(m is None for m in manuelles_list):
         return {
             "statut": "modele_non_disponible",
             "message": (

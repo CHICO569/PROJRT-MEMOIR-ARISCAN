@@ -49,7 +49,7 @@ export default defineConfig(() => {
           // Terrain souvent hors-ligne : on garde l'app shell et assets en cache, et on
           // met en cache les reponses SoilGrids/Open-Meteo/Supabase deja vues (network
           // first, avec repli sur le cache si la connexion tombe pendant une mesure).
-          globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webp}'],
           // Le bundle JS principal (non code-splitte, ~3.3MB) depasse la limite par
           // defaut de Workbox (2MB) et faisait echouer le build de production. Releve
           // a 5MB en attendant un vrai code-splitting (build.rollupOptions.manualChunks)

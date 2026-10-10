@@ -53,7 +53,12 @@ def _extraire_classe_texture(nom_source: str, resultat: dict) -> str | None:
             texture.get("argile_pct"), texture.get("sable_pct"), texture.get("limon_pct")
         )
     if nom_source == "drone_ia":
-        return resultat.get("texture", {}).get("classe")
+        # La table espèce -> texture (drone_ia_agent.TABLE_ESPECE_TEXTURE) porte parfois
+        # un qualificatif ("sableux_sale", "limoneux_fertile") : seule la classe de
+        # texture (1er mot) est comparable aux autres sources. Sans ça, ces textures
+        # étaient toujours vues comme un désaccord avec SoilGrids/le test pédologique.
+        classe = resultat.get("texture", {}).get("classe")
+        return classe.split("_")[0] if classe else None
     if nom_source == "capteur":
         # Choix méthodologique (section 4.3) : le capteur 8-en-1 ne réalise aucune
         # mesure de texture par manipulation directe — il ne peut donc jamais produire

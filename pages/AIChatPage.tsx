@@ -16,7 +16,26 @@ interface Message {
   sources?: { source: string; niveau: string }[];
   fiabilite?: string | null;
   videos?: { titre: string; url: string; langue: string }[];
+  cartes?: { nom: string; cycle?: string; rendement?: string; zones?: string }[];
 }
+
+// Suggestions en 2 temps : l'utilisateur choisit un sujet, puis une culture dans la
+// liste — la question n'est envoyée qu'avec la culture choisie (évite une réponse
+// qui mélange toutes les cultures, ou qui ne parle que d'arachide).
+const CULTURES_SUGGEREES: { nom: string; art: string; de: string }[] = [
+  { nom: 'Arachide', art: "l'arachide", de: "de l'arachide" },
+  { nom: 'Mil', art: 'le mil', de: 'du mil' },
+  { nom: 'Niébé', art: 'le niébé', de: 'du niébé' },
+  { nom: 'Maïs', art: 'le maïs', de: 'du maïs' },
+  { nom: 'Sorgho', art: 'le sorgho', de: 'du sorgho' },
+  { nom: 'Tomate', art: 'la tomate', de: 'de la tomate' },
+];
+
+const SUJETS_SUGGERES: { label: string; question: (c: { art: string; de: string }) => string }[] = [
+  { label: 'Quand semer ?', question: c => `Quand semer ${c.art} à Kaolack ?` },
+  { label: 'Quelle fertilisation ?', question: c => `Quelle fertilisation pour ${c.art} ?` },
+  { label: 'Maladies courantes', question: c => `Quelles sont les maladies courantes ${c.de} ?` },
+];
 
 interface ConversationResume {
   id: string;
@@ -84,6 +103,7 @@ const AIChatPage: React.FC = () => {
   const [lang, setLang] = useState<Language | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [sujetSuggere, setSujetSuggere] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   // Mémoire multi-tours (2026-10-01) : conservé pour toute la session de chat en cours
   // (reset au rechargement de la page) — renvoyé au backend sur chaque message suivant
@@ -216,7 +236,7 @@ const AIChatPage: React.FC = () => {
   // Démo/sans compte, l'analyse n'est jamais persistée en base (voir
   // SoilAnalysisFlow.tsx::persistanceActive), donc le backend ne peut pas la
   // retrouver tout seul par user_id — resume_session comble ce cas précis.
-  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null; videos: any[]; conversationId: string | null }> => {
+  const genererReponseAgriBot = async (question: string): Promise<{ texte: string; sources: any[]; fiabilite: string | null; videos: any[]; cartes: any[]; conversationId: string | null }> => {
     const resumeSession = construireResumeDiagnostic(diagnosticData);
 
     const response = await fetch(`${API_BASE_URL}/api/agribot/repondre`, {
@@ -236,22 +256,22 @@ const AIChatPage: React.FC = () => {
     const data = await response.json();
     return {
       texte: data?.reponse || '', sources: data?.sources || [], fiabilite: data?.fiabilite ?? null,
-      videos: data?.videos || [], conversationId: data?.conversation_id ?? null,
+      videos: data?.videos || [], cartes: data?.cartes || [], conversationId: data?.conversation_id ?? null,
     };
   };
 
-  const handleSendMessage = async (e?: React.FormEvent) => {
+  const handleSendMessage = async (e?: React.FormEvent, texteForce?: string) => {
     e?.preventDefault();
-    if (!input.trim() || isLoading || !lang) return;
-    const userText = input;
+    const userText = texteForce ?? input;
+    if (!userText.trim() || isLoading || !lang) return;
     setMessages(prev => [...prev, { role: 'user', text: userText }]);
     setInput('');
     setIsLoading(true);
 
     try {
-      const { texte, sources, fiabilite, videos, conversationId: nouvelId } = await genererReponseAgriBot(userText);
+      const { texte, sources, fiabilite, videos, cartes, conversationId: nouvelId } = await genererReponseAgriBot(userText);
       if (nouvelId) setConversationId(nouvelId);
-      setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite, videos }]);
+      setMessages(prev => [...prev, { role: 'model', text: texte, sources, fiabilite, videos, cartes }]);
     } catch (error) {
       const indisponible = error instanceof Error && error.message.endsWith('HTTP 503');
       const erreur = lang === 'wo'
@@ -296,6 +316,7 @@ const AIChatPage: React.FC = () => {
         sources: m.sources,
         fiabilite: m.fiabilite,
         videos: m.videos,
+        cartes: m.cartes,
       })));
       setConversationId(id);
       setHistoriqueOuvert(false);
@@ -480,9 +501,49 @@ const AIChatPage: React.FC = () => {
                     <div className={`relative max-w-[95%] md:max-w-[80%] p-8 rounded-[40px] shadow-sm ${
                       m.role === 'user' ? 'bg-[#1B4332] text-white rounded-br-none' : 'bg-[#F8F9FA] text-gray-900 rounded-bl-none border border-gray-100'
                     }`}>
-                      <div className={`text-xl md:text-2xl leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'font-bold' : 'font-medium text-gray-800'}`}>
-                        {m.text}
-                      </div>
+                      {m.role === 'model' && m.cartes && m.cartes.length > 0 ? (
+                        <>
+                          <div className="text-xl md:text-2xl leading-relaxed whitespace-pre-wrap font-medium text-gray-800">
+                            {m.text.split('\n\n')[0]}
+                          </div>
+                          <div className="mt-5 grid gap-3 md:grid-cols-2">
+                            {m.cartes.map((c, ci) => (
+                              <div key={ci} className="rounded-3xl bg-[#EEF4F0] p-5 space-y-3">
+                                <div className="text-xl md:text-2xl font-black text-[#1B4332] tracking-tight">Variété {c.nom}</div>
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                                  {c.cycle && (
+                                    <div>
+                                      <div className="text-[11px] font-black uppercase tracking-widest text-gray-500">Cycle</div>
+                                      <div className="text-sm md:text-base font-bold text-gray-900">{c.cycle}</div>
+                                    </div>
+                                  )}
+                                  {c.rendement && (
+                                    <div>
+                                      <div className="text-[11px] font-black uppercase tracking-widest text-gray-500">Rendement</div>
+                                      <div className="text-sm md:text-base font-bold text-gray-900">{c.rendement}</div>
+                                    </div>
+                                  )}
+                                  {c.zones && (
+                                    <div className="col-span-2">
+                                      <div className="text-[11px] font-black uppercase tracking-widest text-gray-500">Zones</div>
+                                      <div className="text-sm md:text-base font-bold text-gray-900">{c.zones}</div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          {m.text.split('\n\n').slice(1).join('\n\n') && (
+                            <div className="mt-5 text-base md:text-lg leading-relaxed whitespace-pre-wrap font-medium text-gray-600">
+                              {m.text.split('\n\n').slice(1).join('\n\n')}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className={`text-xl md:text-2xl leading-relaxed whitespace-pre-wrap ${m.role === 'user' ? 'font-bold' : 'font-medium text-gray-800'}`}>
+                          {m.text}
+                        </div>
+                      )}
                       {m.role === 'model' && lang === 'fr' && syntheseDisponible && (
                         <button
                           type="button"
@@ -506,11 +567,19 @@ const AIChatPage: React.FC = () => {
                               Fiabilité {m.fiabilite === 'elevee' ? 'élevée' : m.fiabilite}
                             </span>
                           )}
-                          {m.sources && m.sources.length > 0 && (
-                            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                              Sources : {Array.from(new Set(m.sources.map(s => s.source))).join(', ')}
-                            </span>
-                          )}
+                          {m.sources && m.sources.length > 0 && (() => {
+                            const sourcesUniques = Array.from(new Set(m.sources.map(s => s.source)));
+                            return (
+                              <details className="w-full group">
+                                <summary className="cursor-pointer text-xs font-black uppercase tracking-wide text-[#1B4332] list-none">
+                                  Sources ({sourcesUniques.length}) · <span className="underline">afficher</span>
+                                </summary>
+                                <ul className="mt-2 space-y-1 text-xs font-semibold text-gray-500">
+                                  {sourcesUniques.map((s, si) => <li key={si}>{s}</li>)}
+                                </ul>
+                              </details>
+                            );
+                          })()}
                         </div>
                       )}
                       {m.role === 'model' && m.videos && m.videos.length > 0 && (
@@ -536,6 +605,51 @@ const AIChatPage: React.FC = () => {
                   </MotionDiv>
                 ))}
               </AnimatePresence>
+              {!isLoading && lang === 'fr' && messages.length > 0 && messages[messages.length - 1].role === 'model' && (
+                sujetSuggere === null ? (
+                  <div className="flex flex-wrap gap-2">
+                    {SUJETS_SUGGERES.map((s, si) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => setSujetSuggere(si)}
+                        className="text-sm font-bold px-4 py-2.5 rounded-full bg-white border border-gray-200 text-[#1B4332] hover:bg-[#2D6A4F]/10 transition-colors"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="text-xs font-black uppercase tracking-widest text-gray-500">
+                      {SUJETS_SUGGERES[sujetSuggere].label} — pour quelle culture ?
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {CULTURES_SUGGEREES.map(c => (
+                        <button
+                          key={c.nom}
+                          type="button"
+                          onClick={() => {
+                            const question = SUJETS_SUGGERES[sujetSuggere].question(c);
+                            setSujetSuggere(null);
+                            handleSendMessage(undefined, question);
+                          }}
+                          className="text-sm font-bold px-4 py-2.5 rounded-full bg-[#2D6A4F]/10 text-[#1B4332] hover:bg-[#2D6A4F]/20 transition-colors"
+                        >
+                          {c.nom}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setSujetSuggere(null)}
+                        className="text-sm font-bold px-4 py-2.5 rounded-full bg-white border border-gray-200 text-gray-500 hover:bg-gray-50 transition-colors"
+                      >
+                        Retour
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
               {isLoading && (
                 <div className="flex justify-start">
                   <div className="bg-gray-50 p-6 rounded-[30px] border border-gray-100 flex items-center gap-4">

@@ -18,6 +18,9 @@ supabase
 transformers
 torch
 pillow
+# Modele BioCLIP (modeles_ia/bioclip) : backbone open_clip + tete scikit-learn (joblib).
+open_clip_torch
+joblib
 
 # Tests (TACHE 3)
 pytest

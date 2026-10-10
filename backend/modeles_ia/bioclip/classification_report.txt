@@ -1,0 +1,14 @@
+                         precision    recall  f1-score   support
+
+         Acacia_senegal      0.900     0.643     0.750        14
+           Acacia_seyal      0.933     1.000     0.966        14
+        Acacia_tortilis      0.800     0.923     0.857        13
+  Anogeissus_leiocarpus      0.778     0.933     0.848        15
+   Balanites_aegyptiaca      1.000     1.000     1.000        12
+      Faidherbia_albida      0.929     1.000     0.963        13
+    Guiera_senegalensis      1.000     0.917     0.957        12
+Piliostigma_reticulatum      0.917     0.786     0.846        14
+
+               accuracy                          0.897       107
+              macro avg      0.907     0.900     0.898       107
+           weighted avg      0.903     0.897     0.895       107

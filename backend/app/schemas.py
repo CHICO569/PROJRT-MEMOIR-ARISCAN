@@ -139,6 +139,14 @@ class CapteurMesuresInput(BaseModel):
     luminosite_lux: float | None = None
 
 
+class EspeceObservee(BaseModel):
+    """Une espèce bio-indicatrice repérée sur une photo par le modèle BioCLIP
+    (POST /api/ia/espece) : meilleure espèce + sa probabilité."""
+
+    espece: str
+    confiance: float = Field(ge=0, le=1)
+
+
 class FusionDiagnosticRequest(BaseModel):
     """Entrée de POST /api/diagnostic/fusion : coordonnées pour l'Agent SoilGrids +
     résultats du test pédologique manuel pour l'Agent Pédologique + mesures capteur
@@ -147,8 +155,12 @@ class FusionDiagnosticRequest(BaseModel):
 
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    test_pedologique: TestPedologiqueInput
+    # Optionnel (parcours "grande surface") : le test pédologique manuel vient APRÈS une
+    # première fusion SoilGrids + photos + capteur, pour affiner le résultat.
+    test_pedologique: TestPedologiqueInput | None = None
     mesures_capteur: CapteurMesuresInput | None = None
+    # Espèces repérées sur les photos importées (une entrée par photo).
+    especes_observees: list[EspeceObservee] | None = None
     # Agent Drone/IA = STUB (voir drone_ia_agent.py) : pas de vraie image à envoyer
     # pour l'instant. simuler_drone_ia déclenche la simulation ; drone_ia_graine fixe
     # le tirage aléatoire pour des tests reproductibles.
@@ -158,6 +170,9 @@ class FusionDiagnosticRequest(BaseModel):
     # (colonne zone_id, clé étrangère vers zones_homogenes). Omis -> comportement
     # inchangé, aucune écriture DB (voir database.obtenir_session).
     zone_id: uuid.UUID | None = None
+    # Diagnostic initial créé à l'ouverture de l'analyse (POST /api/analyse/initialiser) :
+    # la fusion le COMPLÈTE au lieu d'en insérer un second.
+    diagnostic_id: uuid.UUID | None = None
 
 
 class SavoirEndogeneCreate(BaseModel):

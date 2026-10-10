@@ -21,6 +21,12 @@ from app.services.agribot_postcontrole import (
     retirer_semis_pluvial_incoherent,
     verifier_chiffres,
 )
+from app.services.agribot_cartes import (
+    CLOTURE_CARTES,
+    INTRO_CARTES,
+    extraire_cartes_varietes,
+    question_sur_varietes,
+)
 from app.services.agribot_prompt import PREFIXE_CONSEIL_GENERAL, construire_prompt_systeme
 from app.services.agribot_videos import rechercher_videos_pertinentes
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
@@ -28,11 +34,6 @@ from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_
 from app.services.rag import rechercher_references_pertinentes, rechercher_savoirs_pertinents
 
 router = APIRouter(prefix="/api/agribot", tags=["agribot"])
-
-# Seuil de confiance "forte" (distinct de rag.py::SEUIL_SIMILARITE) — au-delà, on
-# considère qu'une source couvre vraiment le point précis demandé, pas juste le sujet
-# général. Valeur calibrée avec scripts/calibrer_seuil_rag.py (0.83) + marge.
-SEUIL_CONFIANCE_FORTE = 0.85
 
 # Ordre de confiance pour le plafonnement (correction 4, revue 2026-09-24 2e passe) :
 # la fiabilité affichée ne doit jamais dépasser la confiance réelle de la donnée de
@@ -63,8 +64,7 @@ MESSAGE_DOSE_SANS_SOURCE = {
 
 MESSAGE_DATE_SEMIS = (
     "Pour la date de semis exacte, consultez le calendrier de votre itinéraire technique "
-    "AgriScan+ ou un agent ISRA/DRDR : la période indiquée par les sources ne correspond "
-    "pas à l'hivernage du bassin arachidier (juin à août)."
+    "AgriScan+ ou un agent ISRA/DRDR."
 )
 
 MESSAGE_RENDEMENT_NON_FIABLE = {
@@ -441,14 +441,23 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         if rang_parcelle is not None and rang_actuel is not None and rang_parcelle < rang_actuel:
             fiabilite = LABEL_PAR_RANG[rang_parcelle]
 
-    if not mode_conseil_general and intention != "parcelle":
-        meilleure_similarite = max([r["similarite"] for r in references] + [s["similarite"] for s in savoirs], default=0.0)
-        if 0 < meilleure_similarite < SEUIL_CONFIANCE_FORTE:
-            fiabilite = "faible"
-            reponse += "\n\n(Réponse basée sur des sources proches du sujet mais qui ne couvrent pas exactement ce point précis — à vérifier auprès d'un technicien agricole.)"
-
+    # 2026-10-08 (demande utilisateur) : une simple similarité sous 0.85 ne force plus "faible"
+    # — ce seuil classait presque toute réponse documentaire en "faible" (la similarité
+    # mistral-embed dépasse rarement 0.85 même pour une bonne source), ce qui alarmait à
+    # tort. Une réponse sourcée reste "moyenne" ; "élevée" est réservée aux données de
+    # parcelle ; "faible" ne signale plus que les vrais risques (ci-dessous et mode
+    # conseil général sans aucune source).
     if dose_bloquee or rendement_bloque or attribution_fabriquee or reponse_degeneree or semis_corrige:
         fiabilite = "faible"
+
+    # Cartes de variétés (2026-10-08) : pour une question sur les variétés, la réponse est
+    # présentée en cartes construites depuis les fiches ISRA citées (voir
+    # agribot_cartes.py) — jamais pour un refus/repli, ni en wolof.
+    cartes: list[dict] = []
+    if not blocage_actif and not semis_corrige and payload.langue == "fr" and question_sur_varietes(payload.question):
+        cartes = extraire_cartes_varietes(references, reponse)
+        if cartes:
+            reponse = f"{INTRO_CARTES}\n\n{CLOTURE_CARTES}"
 
     # 4e revue (2026-09-25) : suggestion vidéo Access Agriculture, jamais pour un
     # refus hors-sujet (déjà retourné plus haut avant ce point) — voir
@@ -464,7 +473,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
             MessageAgriBot(
                 user_id=payload.user_id, conversation_id=conversation_id,
                 role="assistant", contenu=reponse,
-                intention=intention, sources={"sources": sources}, videos=videos, fiabilite=fiabilite,
+                intention=intention, sources={"sources": sources, "cartes": cartes}, videos=videos, fiabilite=fiabilite,
             ),
         ])
         await db.execute(
@@ -474,7 +483,7 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
 
     return {
         "reponse": reponse, "sources": sources, "intention": intention, "fiabilite": fiabilite,
-        "videos": videos, "conversation_id": str(conversation_id) if conversation_id else None,
+        "videos": videos, "cartes": cartes, "conversation_id": str(conversation_id) if conversation_id else None,
     }
 
 
@@ -525,6 +534,7 @@ async def lire_messages_conversation(
             "contenu": m.contenu,
             "intention": m.intention,
             "sources": (m.sources or {}).get("sources", []),
+            "cartes": (m.sources or {}).get("cartes", []),
             "videos": m.videos or [],
             "fiabilite": m.fiabilite,
         }

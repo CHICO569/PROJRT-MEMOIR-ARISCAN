@@ -177,7 +177,7 @@ _MOIS = (
     "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout",
     "septembre", "octobre", "novembre", "decembre",
 )
-_MOIS_SEMIS_PLUVIAL_SENEGAL = {"mai", "juin", "juillet", "aout"}
+_MOIS_SEMIS_PLUVIAL_SENEGAL = {"mai", "juin", "juillet", "aout", "septembre"}
 _MOTS_PLUVIAL = ("pluvial", "saison des pluies", "hivernage", "pluies")
 _MOTS_AUTRE_CYCLE = ("contre-saison", "contre saison", "decrue", "irrigu", "pepiniere", "repiquage")
 

@@ -24,11 +24,11 @@ réellement autour de 0.78–0.82, pas de seuil unique ne les sépare parfaiteme
 Face à ce chevauchement réel (pas résolu en resserrant encore le seuil — cf.
 resultats_calibration_seuil_rag.md pour le détail), le choix retenu privilégie le
 rappel (SEUIL_SIMILARITE abaissé à 0.78, quitte à laisser passer un peu de contenu
-faiblement pertinent) plutôt que la précision, PARCE QU'un 2e filet de sécurité existe
-déjà en aval : routers/agribot.py::SEUIL_CONFIANCE_FORTE (0.85) force la fiabilité
-affichée à "faible" + un avertissement explicite dès que la meilleure similarité
-retenue est sous ce 2e seuil, plus strict. Une question mal couverte n'est donc jamais
-silencieusement traitée comme fiable, même si elle passe ce premier filtre.
+faiblement pertinent) plutôt que la précision, PARCE QUE la fiabilité "élevée"
+n'est jamais accordée à une réponse documentaire (réservée aux données de parcelle) :
+une réponse sourcée reste au mieux "moyenne" (routers/agribot.py). L'ancien 2e seuil
+SEUIL_CONFIANCE_FORTE (0.85, qui forçait "faible") a été retiré le 2026-10-08 : il
+classait presque toutes les réponses en "faible" et alarmait à tort.
 
 Pas d'index ivfflat sur les colonnes embedding (retiré 2026-10-01, migration
 010_drop_ivfflat_indexes.sql) : recherche EXACTE par séquential scan. Bug réel trouvé

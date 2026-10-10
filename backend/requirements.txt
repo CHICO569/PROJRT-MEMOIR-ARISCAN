@@ -7,7 +7,7 @@ python-dotenv
 httpx
 pgvector
 python-multipart
-scikit-learn
+scikit-learn==1.8.0  # version d'entrainement de la tete BioCLIP (bioclip_classifier.joblib)
 numpy
 supabase
 

@@ -258,6 +258,9 @@ class ITKRequest(BaseModel):
     npk_disponible: dict | None = None
     efficience_irrigation: float = 0.9
     culture: str | None = None
+    # Résumé de la fusion (sortie "fusion" de POST /api/diagnostic/fusion : regle_appliquee,
+    # divergences, recommandation, ph) — optionnel, reporté dans la traçabilité de l'ITK.
+    fusion_diagnostic: dict | None = None
     # Suggestion vidéo contextuelle par section ITK (2026-10-02) — voir
     # services/itk_videos.py. Défaut fr, cohérent avec le reste de l'app.
     langue: Literal["fr", "wo"] = "fr"

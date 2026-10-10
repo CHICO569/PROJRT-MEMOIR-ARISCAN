@@ -80,7 +80,9 @@ async def post_diagnostic_fusion(payload: FusionDiagnosticRequest) -> dict:
             texture_argile=soilgrids_texture.get("argile_pct"),
             texture_sable=soilgrids_texture.get("sable_pct"),
             texture_limon=soilgrids_texture.get("limon_pct"),
-            ph=(capteur_result or {}).get("mesures", {}).get("ph") or (soilgrids_result or {}).get("ph"),
+            # Hiérarchie fertilité (fusion_agent) : pH SoilGrids, celui du capteur seulement
+            # si SoilGrids n'en fournit pas. Le pH capteur reste dans sources_json.
+            ph=fusion_result["ph"]["ph_final"],
             azote=npk.get("azote_mg_kg", {}).get("valeur"),
             phosphore=npk.get("phosphore_mg_kg", {}).get("valeur"),
             potassium=npk.get("potassium_mg_kg", {}).get("valeur"),

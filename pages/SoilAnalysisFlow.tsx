@@ -529,7 +529,10 @@ const SoilAnalysisFlow: React.FC = () => {
           // référentiel bassin arachidier). À exposer comme vrai champ plus tard.
           saison: 'hivernage',
           texture_finale: fusionData.fusion?.texture_finale ?? null,
-          ph: fusionData.capteur?.mesures?.ph ?? fusionData.soilgrids?.ph ?? null,
+          // pH retenu par la fusion (hiérarchie fertilité : SoilGrids > capteur).
+          ph: fusionData.fusion?.ph?.ph_final ?? null,
+          // Résumé de l'arbitrage, reporté dans la traçabilité de l'ITK.
+          fusion_diagnostic: fusionData.fusion ?? null,
           niveau_confiance_diagnostic: fusionData.fusion?.niveau_confiance_final ?? 'faible',
           npk_disponible: fusionData.capteur?.npk_indicatif ?? null,
           zone_id: zoneId,
@@ -547,7 +550,11 @@ const SoilAnalysisFlow: React.FC = () => {
 
       setTimeout(() => {
         const divergences = fusionData.fusion?.divergences ?? [];
-        setStep(divergences.length > 0 ? 'small-anomaly' : 'small-result');
+        // Écran « désaccord » seulement pour un désaccord modéré ou fort, ou une nouvelle
+        // mesure conseillée — un désaccord faible (classes voisines) n'alarme pas.
+        const aSignaler = !!fusionData.fusion?.recommandation
+          || divergences.some((d: any) => d.niveau_desaccord && d.niveau_desaccord !== 'faible');
+        setStep(aSignaler ? 'small-anomaly' : 'small-result');
       }, 400);
     } catch (error: any) {
       setErreurDiagnostic(
@@ -642,6 +649,11 @@ const SoilAnalysisFlow: React.FC = () => {
   // Résultat : l'analyse fonctionne mais n'est pas sauvegardée dans l'historique tant
   // qu'il n'y a pas de vrai compte. Bannière ci-dessous pour le dire honnêtement.
   const persistanceActive = !!user && !isDemoMode;
+
+  // pH retenu par la fusion (SoilGrids > capteur) ; le pH du capteur reste affiché comme mesure locale.
+  const phFusion = diagnosticData?.fusion?.fusion?.ph;
+  const phRetenu: number | null = phFusion?.ph_final ?? null;
+  const NIVEAU_DESACCORD: Record<string, string> = { faible: 'faible', modere: 'modéré', fort: 'fort' };
 
   return (
     <div className="min-h-screen bg-[#FDFCF8] dark:bg-gray-950 py-8 relative overflow-hidden z-10 transition-colors duration-300">
@@ -1383,6 +1395,14 @@ const SoilAnalysisFlow: React.FC = () => {
                 </div>
               )}
 
+              {/* Nouvelle mesure conseillée par l'Agent de fusion (désaccord fort / non arbitré). */}
+              {diagnosticData?.fusion?.fusion?.recommandation && (
+                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-5">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <p className="text-xs font-bold text-amber-800 leading-relaxed">{diagnosticData.fusion.fusion.recommandation}</p>
+                </div>
+              )}
+
               {/* Végétation indicatrice réellement utilisée par la fusion (Agent Drone/IA). */}
               {diagnosticData?.fusion?.drone_ia && (
                 <div className="flex items-start gap-3 bg-white border border-gray-100 rounded-2xl p-5">
@@ -1448,7 +1468,7 @@ const SoilAnalysisFlow: React.FC = () => {
                     <div className="flex justify-between"><span>Capteur :</span> <span className="text-[#2D6A4F]">{diagnosticData?.fusion?.capteur?.niveau_confiance || '—'}</span></div>
                   </div>
                   <div className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase pt-2 border-t border-gray-50 dark:border-gray-800 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2D6A4F]" /> pH {manual.ph} • Hum. {manual.humidity}%
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2D6A4F]" /> Capteur (mesure locale) : pH {manual.ph} • Hum. {manual.humidity}%
                   </div>
                 </div>
 
@@ -1456,7 +1476,13 @@ const SoilAnalysisFlow: React.FC = () => {
                 <div className="bg-white/40 dark:bg-black/40 backdrop-blur-xl border border-white/20 dark:border-white/5 rounded-[45px] p-8 shadow-lg md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-8 text-gray-900 dark:text-white transition-colors duration-300">
                   {/* Left Column: pH Meter Dial */}
                   <div className="flex flex-col justify-between items-center text-center p-6 bg-white/50 dark:bg-black/20 rounded-3xl border border-white/10 dark:border-white/5">
-                    <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-4">Mesure pH du Sol</span>
+                    <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">pH retenu</span>
+                    <span className="text-[8px] font-bold text-gray-400 dark:text-gray-500 block mb-4">
+                      {phFusion?.source === 'soilgrids' ? 'Source : SoilGrids' : phFusion?.source === 'capteur' ? 'Source : capteur (SoilGrids indisponible)' : ''}
+                      {phFusion?.ph_capteur != null && phFusion?.source === 'soilgrids'
+                        ? ` · capteur ${phFusion.ph_capteur}${phFusion.niveau_desaccord ? ` (écart ${phFusion.ecart}, ${NIVEAU_DESACCORD[phFusion.niveau_desaccord]})` : ''}`
+                        : ''}
+                    </span>
                     
                     <div className="relative w-full max-w-[200px] flex justify-center items-center">
                       <svg viewBox="0 0 160 100" className="w-full">
@@ -1477,14 +1503,14 @@ const SoilAnalysisFlow: React.FC = () => {
                         <circle cx="80" cy="80" r="5" fill="#1B4332" className="dark:fill-white" />
                         {/* Needle indicator */}
                         <line x1="80" y1="80" x2="80" y2="30" stroke="#1B4332" strokeWidth="3.5" strokeLinecap="round" className="dark:stroke-white transition-all duration-[1500ms]" style={{
-                          transform: `rotate(${-90 + ((parseFloat(manual.ph) || 7) / 14) * 180}deg)`,
+                          transform: `rotate(${-90 + ((phRetenu ?? 7) / 14) * 180}deg)`,
                           transformOrigin: '80px 80px'
                         }} />
                       </svg>
                       <div className="absolute bottom-1 text-center">
-                        <span className="text-3xl font-black text-[#1B4332] dark:text-white">{manual.ph}</span>
+                        <span className="text-3xl font-black text-[#1B4332] dark:text-white">{phRetenu != null ? phRetenu.toFixed(1) : '—'}</span>
                         <span className="text-[8px] font-black text-gray-400 dark:text-gray-500 block uppercase tracking-wider mt-0.5">
-                          {parseFloat(manual.ph) < 6 ? 'Acide' : parseFloat(manual.ph) <= 7.2 ? 'Neutre / Idéal' : 'Alcalin'}
+                          {phRetenu == null ? 'Non disponible' : phRetenu < 6 ? 'Acide' : phRetenu <= 7.2 ? 'Neutre / Idéal' : 'Alcalin'}
                         </span>
                       </div>
                     </div>
@@ -1716,7 +1742,10 @@ const SoilAnalysisFlow: React.FC = () => {
               <div className="bg-[#FDFCF8] p-5 rounded-2xl border border-gray-50 text-left max-w-sm mx-auto mb-6 text-xs font-bold text-gray-600 uppercase space-y-3">
                 {(diagnosticData?.fusion?.fusion?.divergences || []).map((div: any, i: number) => (
                   <div key={i} className="space-y-1">
-                    <div className="text-[#1B4332]">{div.propriete} :</div>
+                    <div className="text-[#1B4332]">
+                      {div.propriete === 'ph' ? 'pH' : div.propriete} — désaccord {NIVEAU_DESACCORD[div.niveau_desaccord] || div.niveau_desaccord}
+                      {div.distance != null ? ` (${div.propriete === 'ph' ? 'écart' : 'distance'} ${div.distance})` : ''} :
+                    </div>
                     {Object.entries(div.valeurs_par_source || {}).map(([source, valeur]: [string, any]) => (
                       <div key={source} className="flex justify-between pl-3">
                         <span>{NOM_SOURCE[source] || source} :</span> <span className="text-red-500">{String(valeur)}</span>
@@ -1727,9 +1756,12 @@ const SoilAnalysisFlow: React.FC = () => {
                 ))}
               </div>
               <p className="text-gray-500 font-medium text-xs leading-relaxed max-w-md mx-auto mb-8">
-                Le diagnostic final a quand même été calculé en appliquant la hiérarchie méthodologique
-                (résultat : {diagnosticData?.fusion?.fusion?.texture_finale?.toUpperCase() || 'N/A'}),
-                mais les sources ne concordent pas — une vérification terrain supplémentaire est recommandée.
+                Le diagnostic a été calculé en appliquant la hiérarchie méthodologique
+                (texture retenue : {diagnosticData?.fusion?.fusion?.texture_finale?.toUpperCase() || 'N/A'},
+                confiance {diagnosticData?.fusion?.fusion?.niveau_confiance_final || 'N/A'}).
+                {diagnosticData?.fusion?.fusion?.recommandation && (
+                  <span className="block mt-3 font-bold text-[#7B4B2A]">{diagnosticData.fusion.fusion.recommandation}</span>
+                )}
               </p>
 
               <div className="max-w-xs mx-auto flex gap-3">

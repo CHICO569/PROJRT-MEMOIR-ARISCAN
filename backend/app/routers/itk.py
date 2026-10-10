@@ -18,6 +18,45 @@ from app.services.itk_videos import video_fertilisation, video_irrigation, video
 router = APIRouter(prefix="/api/itk", tags=["itk"])
 
 
+def _lignes_diagnostic(payload: ITKRequest) -> list[dict]:
+    """Traçabilité de l'arbitrage du diagnostic (texture + pH), si le résumé de la fusion
+    est fourni : règle appliquée et niveau de désaccord (faible / modéré / fort)."""
+    fusion = payload.fusion_diagnostic
+    if not fusion:
+        return []
+    divergences = fusion.get("divergences") or []
+    niveau = lambda propriete: next(  # noqa: E731
+        (d.get("niveau_desaccord") for d in divergences if d.get("propriete") == propriete), None
+    )
+    niveau_texture = niveau("texture")
+    lignes = [{
+        "champ": "diagnostic.texture_finale",
+        "valeur": str(payload.texture_finale),
+        "source": "Agent de fusion",
+        "agent_responsable": "fusion",
+        "regle_appliquee": (
+            f"{fusion.get('regle_appliquee')} — désaccord {niveau_texture or 'aucun'}"
+            + (f" — {fusion['recommandation']}" if fusion.get("recommandation") else "")
+        ),
+        "niveau_confiance": payload.niveau_confiance_diagnostic,
+    }]
+    ph = fusion.get("ph") or {}
+    if ph.get("ph_final") is not None:
+        lignes.append({
+            "champ": "diagnostic.ph",
+            "valeur": str(ph["ph_final"]),
+            "source": "SoilGrids" if ph.get("source") == "soilgrids" else "Capteur 8-en-1",
+            "agent_responsable": "fusion",
+            "regle_appliquee": (
+                "hiérarchie fertilité : SoilGrids > capteur"
+                + (f" (pH capteur {ph['ph_capteur']}, écart {ph['ecart']}, désaccord {ph['niveau_desaccord']})"
+                   if ph.get("ecart") is not None else "")
+            ),
+            "niveau_confiance": None,
+        })
+    return lignes
+
+
 def _construire_tracabilite(
     code_culture: str, fertilisation: dict, irrigation: dict | None, semis: dict, validation: dict
 ) -> list[dict]:
@@ -161,7 +200,9 @@ async def post_itk(payload: ITKRequest) -> dict:
             "incoherences": [{"type": "irrigation_indisponible", "detail": erreurs.get("irrigation", "inconnue")}],
         }
 
-    tracabilite = _construire_tracabilite(code_culture, fertilisation, irrigation, semis, validation)
+    tracabilite = _lignes_diagnostic(payload) + _construire_tracabilite(
+        code_culture, fertilisation, irrigation, semis, validation
+    )
 
     itk_id = None
     if payload.zone_id is not None and payload.diagnostic_id is not None:

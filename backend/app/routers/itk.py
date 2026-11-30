@@ -10,11 +10,51 @@ from app.agents.fertilisation_agent import calculer_fertilisation
 from app.agents.irrigation_agent import OpenMeteoError, calculer_besoin_irrigation
 from app.agents.semis_agent import calculer_semis
 from app.agents.validation_agent import valider_itk
-from app.database import get_db, obtenir_session
+from app.database import DatabaseIndisponibleError, get_db, obtenir_session
 from app.models import ITK, TracabiliteITK
 from app.schemas import ITKRequest, TracabiliteITKRead
+from app.services.itk_videos import video_fertilisation, video_irrigation, video_semis
 
 router = APIRouter(prefix="/api/itk", tags=["itk"])
+
+
+def _lignes_diagnostic(payload: ITKRequest) -> list[dict]:
+    """Traçabilité de l'arbitrage du diagnostic (texture + pH), si le résumé de la fusion
+    est fourni : règle appliquée et niveau de désaccord (faible / modéré / fort)."""
+    fusion = payload.fusion_diagnostic
+    if not fusion:
+        return []
+    divergences = fusion.get("divergences") or []
+    niveau = lambda propriete: next(  # noqa: E731
+        (d.get("niveau_desaccord") for d in divergences if d.get("propriete") == propriete), None
+    )
+    niveau_texture = niveau("texture")
+    lignes = [{
+        "champ": "diagnostic.texture_finale",
+        "valeur": str(payload.texture_finale),
+        "source": "Agent de fusion",
+        "agent_responsable": "fusion",
+        "regle_appliquee": (
+            f"{fusion.get('regle_appliquee')} — désaccord {niveau_texture or 'aucun'}"
+            + (f" — {fusion['recommandation']}" if fusion.get("recommandation") else "")
+        ),
+        "niveau_confiance": payload.niveau_confiance_diagnostic,
+    }]
+    ph = fusion.get("ph") or {}
+    if ph.get("ph_final") is not None:
+        lignes.append({
+            "champ": "diagnostic.ph",
+            "valeur": str(ph["ph_final"]),
+            "source": "SoilGrids" if ph.get("source") == "soilgrids" else "Capteur 8-en-1",
+            "agent_responsable": "fusion",
+            "regle_appliquee": (
+                "hiérarchie fertilité : SoilGrids > capteur"
+                + (f" (pH capteur {ph['ph_capteur']}, écart {ph['ecart']}, désaccord {ph['niveau_desaccord']})"
+                   if ph.get("ecart") is not None else "")
+            ),
+            "niveau_confiance": None,
+        })
+    return lignes
 
 
 def _construire_tracabilite(
@@ -160,7 +200,9 @@ async def post_itk(payload: ITKRequest) -> dict:
             "incoherences": [{"type": "irrigation_indisponible", "detail": erreurs.get("irrigation", "inconnue")}],
         }
 
-    tracabilite = _construire_tracabilite(code_culture, fertilisation, irrigation, semis, validation)
+    tracabilite = _lignes_diagnostic(payload) + _construire_tracabilite(
+        code_culture, fertilisation, irrigation, semis, validation
+    )
 
     itk_id = None
     if payload.zone_id is not None and payload.diagnostic_id is not None:
@@ -188,6 +230,20 @@ async def post_itk(payload: ITKRequest) -> dict:
             db.add_all([TracabiliteITK(itk_id=itk_id, **ligne) for ligne in tracabilite])
             await db.commit()
 
+    # Suggestion vidéo contextuelle (2026-10-02) — une vidéo par section ITK réelle,
+    # pas un catalogue séparé (voir services/itk_videos.py). `obtenir_session()`
+    # plutôt que `Depends(get_db)` : cet endpoint doit continuer à fonctionner sans
+    # DATABASE_URL configuré (voir le reste de cette fonction, persistance déjà
+    # optionnelle) — une suggestion vidéo manquante n'est jamais bloquante.
+    videos = {"fertilisation": None, "irrigation": None, "semis": None}
+    try:
+        async with obtenir_session() as db_videos:
+            videos["fertilisation"] = await video_fertilisation(db_videos, fertilisation, payload.texture_finale, payload.langue)
+            videos["irrigation"] = await video_irrigation(db_videos, irrigation, payload.langue)
+            videos["semis"] = await video_semis(db_videos, code_culture, payload.langue)
+    except DatabaseIndisponibleError:
+        pass
+
     return {
         "diagnostic_utilise": {
             "texture_finale": payload.texture_finale,
@@ -203,6 +259,7 @@ async def post_itk(payload: ITKRequest) -> dict:
         "tracabilite": tracabilite,
         "erreurs": erreurs,
         "itk_id": itk_id,
+        "videos": videos,
     }
 
 

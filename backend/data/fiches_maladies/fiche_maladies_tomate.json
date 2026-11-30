@@ -1,0 +1,506 @@
+{
+  "meta": {
+    "titre": "Fiche RAG AgriBot - Maladies et ravageurs de la tomate (Sénégal)",
+    "culture": "tomate",
+    "version": "1.0",
+    "date": "2026-10-01",
+    "statut": "Brouillon à valider par l'auteur avec la fiche technique ISRA-CDH et un agent DRDR/DPV avant mise en production",
+    "regles_agribot": [
+      "Ne jamais donner de dose de pesticide : citer seulement la matière active et renvoyer vers l'étiquette homologuée et un agent DRDR/DPV.",
+      "Vérifier que la matière active est homologuée par le Comité Sahélien des Pesticides (CSP/CILSS) avant toute recommandation chimique.",
+      "Si plusieurs fiches correspondent aux symptômes, poser une question de 'questions_diagnostic' avant de conclure.",
+      "Toujours afficher le niveau_confiance de la fiche et les sources utilisées.",
+      "Le champ nom_local est alimenté par le module Savoirs Endogènes : s'il est vide, ne pas inventer de nom en wolof."
+    ]
+  },
+
+  "arbre_differentiel": {
+    "taches_sur_feuilles": [
+      {"si": "taches brunes avec cercles concentriques (cible), halo jaune, feuilles du bas d'abord", "alors": "tomate_alternariose"},
+      {"si": "taches irrégulières huileuses, vert sombre puis brunes, duvet blanc sous la feuille par temps humide", "alors": "tomate_mildiou"},
+      {"si": "nombreuses petites taches rondes (2-3 mm) à centre gris clair, bord foncé, points noirs au centre", "alors": "tomate_septoriose"},
+      {"si": "taches jaunes sur le dessus, feutrage blanc poudreux sur le dessous, temps chaud et sec", "alors": "tomate_oidium"},
+      {"si": "galeries translucides ou plages blanchâtres dans le limbe, déjections noires, petite chenille", "alors": "tomate_tuta_absoluta"},
+      {"si": "fines ponctuations jaunes, feuilles bronzées, fines toiles, temps chaud et sec", "alors": "tomate_acariens"}
+    ],
+    "plante_qui_fane": [
+      {"si": "flétrissement brutal, feuilles encore vertes ; tige coupée trempée dans un verre d'eau → filet blanchâtre qui coule", "alors": "tomate_fletrissement_bacterien"},
+      {"si": "jaunissement progressif d'un côté de la plante en partant du bas, vaisseaux bruns dans la tige, pas d'écoulement dans l'eau", "alors": "tomate_fusariose"},
+      {"si": "plante chétive qui fane aux heures chaudes, renflements (galles) sur les racines", "alors": "tomate_nematodes"}
+    ],
+    "feuilles_deformees": [
+      {"si": "jeunes feuilles petites, enroulées en cuillère vers le haut, bords jaunes, plante naine, fleurs qui tombent, présence de mouches blanches", "alors": "tomate_tylcv"}
+    ],
+    "fruits_abimes": [
+      {"si": "trous ronds dans le fruit, grosse chenille à l'intérieur ou à proximité", "alors": "tomate_helicoverpa"},
+      {"si": "petits trous et galeries dans le fruit, souvent près du pédoncule, petite chenille", "alors": "tomate_tuta_absoluta"},
+      {"si": "tache noire, sèche et enfoncée au bas du fruit (côté opposé à la tige), pas d'insecte", "alors": "tomate_necrose_apicale"},
+      {"si": "tache sombre enfoncée avec cercles concentriques près du pédoncule", "alors": "tomate_alternariose"}
+    ]
+  },
+
+  "fiches": [
+    {
+      "code": "tomate_alternariose",
+      "nom_fr": "Alternariose (brûlure précoce)",
+      "nom_local": null,
+      "type": "champignon",
+      "agent": "Alternaria solani (et A. alternata)",
+      "organes": ["feuilles", "tiges", "fruits"],
+      "symptomes": [
+        "Taches brunes à noires avec cercles concentriques (aspect de cible), souvent entourées d'un halo jaune",
+        "Attaque d'abord les feuilles les plus âgées (bas de la plante) puis remonte",
+        "Lésions allongées sur tiges ; chancre au collet des jeunes plants",
+        "Sur fruit : tache sombre, enfoncée, à cercles concentriques, près du pédoncule"
+      ],
+      "ne_pas_confondre_avec": ["tomate_mildiou", "tomate_septoriose"],
+      "conditions_favorables": "Temps chaud (environ 24-29 °C) avec humidité, pluies ou rosées ; plantes affaiblies ou mal nourries",
+      "periode_senegal": "Hivernage et fin d'hivernage surtout ; possible en contre-saison avec irrigation par aspersion",
+      "lutte": {
+        "prevention": [
+          "Semences saines et plants de pépinière sains",
+          "Rotation d'au moins 2-3 ans sans solanacées (tomate, piment, aubergine, pomme de terre)",
+          "Bon espacement et tuteurage pour aérer"
+        ],
+        "culturale": [
+          "Retirer et détruire (brûler ou enfouir loin) les feuilles atteintes",
+          "Éviter l'arrosage par aspersion, préférer le goutte-à-goutte ou l'arrosage au pied",
+          "Paillage pour limiter les éclaboussures de terre",
+          "Fertilisation équilibrée (une plante carencée est plus sensible)"
+        ],
+        "biologique": [
+          "Pas de produit biologique reconnu 100 % efficace ; le bicarbonate de sodium n'a qu'un effet préventif faible (cité dans les fiches bio Sénégal)"
+        ],
+        "chimique_matieres_actives": ["mancozèbe", "chlorothalonil", "cuivre (préventif)", "azoxystrobine", "difénoconazole"],
+        "avertissement_chimique": "Traitement préventif ou dès les premiers symptômes. Dose et délai avant récolte : voir étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": [
+        "Les taches ont-elles des cercles concentriques comme une cible ?",
+        "Ce sont les feuilles du bas qui ont été touchées en premier ?"
+      ],
+      "niveau_confiance": "élevé",
+      "sources": ["S2", "S5", "S7", "S3"],
+      "video_code": "tomate_alternariose"
+    },
+
+    {
+      "code": "tomate_mildiou",
+      "nom_fr": "Mildiou de la tomate",
+      "nom_local": null,
+      "type": "oomycète",
+      "agent": "Phytophthora infestans",
+      "organes": ["feuilles", "tiges", "fruits"],
+      "symptomes": [
+        "Taches irrégulières, d'aspect huileux, vert sombre puis brunes, sans cercles concentriques",
+        "Duvet blanc sous la feuille en bordure des taches par temps humide",
+        "Taches brunes sur tiges, dessèchement rapide de la plante",
+        "Fruits avec plages brunes marbrées, dures, à surface bosselée"
+      ],
+      "ne_pas_confondre_avec": ["tomate_alternariose"],
+      "conditions_favorables": "Temps frais et très humide (environ 15-22 °C), brouillard, rosées longues, pluies ; propagation très rapide",
+      "periode_senegal": "Saison fraîche humide (zone des Niayes) et épisodes pluvieux frais ; moins fréquent en saison chaude et sèche",
+      "lutte": {
+        "prevention": [
+          "Ne pas planter près de pommes de terre ou de tomates malades",
+          "Espacement et aération, tuteurage"
+        ],
+        "culturale": [
+          "Arracher et détruire rapidement les plants très atteints",
+          "Arroser au pied, le matin, jamais sur le feuillage"
+        ],
+        "biologique": [
+          "Bouillie à base de cuivre (autorisée en agriculture biologique), en préventif"
+        ],
+        "chimique_matieres_actives": ["mancozèbe", "cuivre", "métalaxyl-M + mancozèbe", "cymoxanil + mancozèbe"],
+        "avertissement_chimique": "Alterner les familles de matières actives pour éviter les résistances. Dose : étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": [
+        "Voyez-vous un duvet blanc sous les feuilles le matin ?",
+        "Les taches sont-elles irrégulières et d'aspect mouillé/huileux, sans cercles ?"
+      ],
+      "niveau_confiance": "élevé",
+      "sources": ["S2", "S5", "S7"],
+      "video_code": "tomate_mildiou"
+    },
+
+    {
+      "code": "tomate_septoriose",
+      "nom_fr": "Septoriose",
+      "nom_local": null,
+      "type": "champignon",
+      "agent": "Septoria lycopersici",
+      "organes": ["feuilles", "tiges"],
+      "symptomes": [
+        "Nombreuses petites taches rondes (2-3 mm), centre gris clair, bordure brun foncé",
+        "Petits points noirs (pycnides) visibles au centre des taches",
+        "Commence sur les feuilles du bas, jaunissement puis chute des feuilles",
+        "Fruits rarement touchés"
+      ],
+      "ne_pas_confondre_avec": ["tomate_alternariose"],
+      "conditions_favorables": "Temps chaud et humide, pluies, éclaboussures",
+      "periode_senegal": "Hivernage",
+      "lutte": {
+        "prevention": ["Rotation sans solanacées", "Élimination des débris de culture"],
+        "culturale": ["Retirer les feuilles du bas atteintes", "Paillage", "Éviter l'aspersion"],
+        "biologique": ["Cuivre en préventif"],
+        "chimique_matieres_actives": ["mancozèbe", "chlorothalonil", "cuivre"],
+        "avertissement_chimique": "Dose : étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": ["Les taches sont-elles petites (taille d'une tête d'allumette) avec un centre gris et des points noirs ?"],
+      "niveau_confiance": "moyen",
+      "sources": ["S5", "S7"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_oidium",
+      "nom_fr": "Oïdium (blanc)",
+      "nom_local": null,
+      "type": "champignon",
+      "agent": "Leveillula taurica (principalement en zone chaude)",
+      "organes": ["feuilles"],
+      "symptomes": [
+        "Taches jaunes aux contours flous sur la face supérieure des feuilles",
+        "Feutrage blanc poudreux sur la face inférieure correspondante",
+        "Dessèchement des feuilles qui restent accrochées"
+      ],
+      "ne_pas_confondre_avec": ["tomate_acariens"],
+      "conditions_favorables": "Temps chaud et sec avec nuits plus fraîches ; ne nécessite pas d'eau libre sur les feuilles",
+      "periode_senegal": "Saison sèche (contre-saison)",
+      "lutte": {
+        "prevention": ["Éviter les excès d'azote", "Aération"],
+        "culturale": ["Retirer les feuilles très atteintes"],
+        "biologique": ["Soufre (autorisé en bio)", "Macération de feuilles de papayer (pratique citée dans les fiches bio Sénégal, efficacité non démontrée scientifiquement)"],
+        "chimique_matieres_actives": ["soufre", "triazoles (ex. difénoconazole, tébuconazole)"],
+        "avertissement_chimique": "Ne pas appliquer le soufre aux heures les plus chaudes (brûlures). Dose : étiquette homologuée CSP."
+      },
+      "questions_diagnostic": ["Y a-t-il une poudre blanche sous les feuilles, à l'endroit des taches jaunes ?"],
+      "niveau_confiance": "moyen",
+      "sources": ["S5", "S3"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_fletrissement_bacterien",
+      "nom_fr": "Flétrissement bactérien",
+      "nom_local": null,
+      "type": "bactérie",
+      "agent": "Ralstonia solanacearum",
+      "organes": ["plante entière", "tige", "racines"],
+      "symptomes": [
+        "Flétrissement brutal de la plante alors que les feuilles restent vertes",
+        "Au début la plante se redresse la nuit, puis meurt en quelques jours",
+        "Brunissement des vaisseaux à l'intérieur de la tige",
+        "Test du verre d'eau : un morceau de tige coupée posé dans un verre d'eau claire laisse couler un filet blanchâtre (exsudat bactérien)"
+      ],
+      "ne_pas_confondre_avec": ["tomate_fusariose", "tomate_nematodes"],
+      "conditions_favorables": "Sols chauds et humides, mal drainés ; transmis par le sol, l'eau d'irrigation, les outils et les plants contaminés",
+      "periode_senegal": "Hivernage et sols irrigués chauds ; persistant plusieurs années dans le sol",
+      "lutte": {
+        "prevention": [
+          "Plants sains, variétés tolérantes, greffage sur porte-greffe résistant",
+          "Rotation longue avec céréales (mil, maïs, sorgho) ; pas de solanacées",
+          "Éviter les parcelles mal drainées"
+        ],
+        "culturale": [
+          "Arracher et détruire immédiatement les plants malades avec leur motte",
+          "Désinfecter les outils",
+          "Ne pas faire circuler l'eau d'une parcelle malade vers une parcelle saine"
+        ],
+        "biologique": [],
+        "chimique_matieres_actives": [],
+        "avertissement_chimique": "Aucun traitement chimique curatif efficace. AgriBot ne doit recommander aucun produit."
+      },
+      "questions_diagnostic": [
+        "La plante fane-t-elle d'un coup alors que les feuilles sont encore vertes ?",
+        "Pouvez-vous faire le test du verre d'eau avec un morceau de tige ?"
+      ],
+      "niveau_confiance": "élevé",
+      "sources": ["S2", "S5", "S7"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_fusariose",
+      "nom_fr": "Fusariose (flétrissement fusarien)",
+      "nom_local": null,
+      "type": "champignon du sol",
+      "agent": "Fusarium oxysporum f. sp. lycopersici",
+      "organes": ["plante entière", "vaisseaux"],
+      "symptomes": [
+        "Jaunissement des feuilles du bas, souvent d'un seul côté de la plante ou de la feuille",
+        "Flétrissement progressif (plus lent que le flétrissement bactérien)",
+        "Vaisseaux brun-rouge dans la tige coupée, mais pas d'écoulement au test du verre d'eau"
+      ],
+      "ne_pas_confondre_avec": ["tomate_fletrissement_bacterien"],
+      "conditions_favorables": "Sols chauds (environ 27-28 °C), sableux et acides ; champignon persistant longtemps dans le sol",
+      "periode_senegal": "Saison chaude, sols sableux",
+      "lutte": {
+        "prevention": [
+          "Variétés résistantes (code 'F' ou 'Fol' sur le sachet de semences)",
+          "Rotation longue sans solanacées",
+          "Solarisation du sol (bâche plastique transparente en saison chaude)"
+        ],
+        "culturale": ["Arracher et détruire les plants malades", "Apport de matière organique bien décomposée"],
+        "biologique": ["Huile essentielle de clou de girofle : piste de recherche UCAD citée dans les fiches bio Sénégal, non validée au champ"],
+        "chimique_matieres_actives": [],
+        "avertissement_chimique": "Pas de traitement curatif au champ. Miser sur les variétés résistantes et la rotation."
+      },
+      "questions_diagnostic": ["Le jaunissement touche-t-il surtout un seul côté de la plante ?", "Au test du verre d'eau, voyez-vous un filet blanchâtre ?"],
+      "niveau_confiance": "moyen",
+      "sources": ["S5", "S3", "S7"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_tylcv",
+      "nom_fr": "Virus de l'enroulement jaune de la tomate (TYLCV)",
+      "nom_local": null,
+      "type": "virus",
+      "agent": "Tomato yellow leaf curl virus (Begomovirus), transmis par la mouche blanche Bemisia tabaci",
+      "organes": ["feuilles", "plante entière", "fleurs"],
+      "symptomes": [
+        "Jeunes feuilles petites, épaisses, enroulées vers le haut en forme de cuillère",
+        "Jaunissement des bords des feuilles",
+        "Plante naine, entre-nœuds courts, aspect buissonnant",
+        "Chute des fleurs, très peu de fruits si l'infection est précoce",
+        "Présence de petites mouches blanches sous les feuilles"
+      ],
+      "ne_pas_confondre_avec": ["carence nutritive", "dégâts d'herbicide"],
+      "conditions_favorables": "Fortes populations de mouches blanches, saison chaude et sèche ; infection en pépinière ou dans le premier mois = pertes très graves",
+      "periode_senegal": "Saison chaude ; contrainte majeure de la tomate au Sénégal",
+      "lutte": {
+        "prevention": [
+          "Variétés tolérantes au TYLCV (mention 'TY' ou 'TYLCV' sur le sachet)",
+          "Pépinière sous filet anti-insectes (voile fin)",
+          "Éviter de planter à côté d'anciennes parcelles de tomate infectées",
+          "Désherber : les mauvaises herbes hébergent mouches blanches et virus"
+        ],
+        "culturale": [
+          "Arracher et détruire tôt les plants infectés",
+          "Pièges jaunes englués pour suivre et réduire les mouches blanches",
+          "Détruire les résidus de culture après la récolte"
+        ],
+        "biologique": ["Extrait aqueux de feuilles ou de graines de neem contre les mouches blanches (pratique citée dans les fiches bio Sénégal)"],
+        "chimique_matieres_actives": ["insecticides contre aleurodes (ex. acétamipride, pyriproxyfène, spirotétramate)"],
+        "avertissement_chimique": "Le virus ne se soigne pas : seul le vecteur est traité. Alterner les familles d'insecticides (Bemisia devient vite résistante). Dose : étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": ["Les jeunes feuilles sont-elles petites et enroulées en cuillère avec des bords jaunes ?", "Voyez-vous des petites mouches blanches qui s'envolent quand vous secouez la plante ?"],
+      "niveau_confiance": "élevé",
+      "sources": ["S10", "S5", "S3", "S7"],
+      "video_code": "tomate_tylcv"
+    },
+
+    {
+      "code": "tomate_nematodes",
+      "nom_fr": "Nématodes à galles",
+      "nom_local": null,
+      "type": "nématode",
+      "agent": "Meloidogyne spp.",
+      "organes": ["racines", "plante entière"],
+      "symptomes": [
+        "Renflements (galles) en chapelet sur les racines",
+        "Plante chétive, jaunâtre, qui fane aux heures chaudes et se redresse le soir",
+        "Rendement faible, attaques par foyers dans la parcelle"
+      ],
+      "ne_pas_confondre_avec": ["tomate_fletrissement_bacterien", "tomate_fusariose", "manque d'eau"],
+      "conditions_favorables": "Sols sableux et chauds (cas fréquent des sols dior du bassin arachidier), cultures répétées de plantes sensibles",
+      "periode_senegal": "Toute l'année en sols sableux irrigués",
+      "lutte": {
+        "prevention": [
+          "Variétés résistantes (code 'N' ou 'Mi' sur le sachet ; résistance moins efficace quand le sol est très chaud, au-dessus d'environ 28 °C)",
+          "Rotation avec des plantes peu sensibles (céréales) ; éviter tomate, gombo, aubergine, haricot à la suite",
+          "Pépinière sur sol sain ou désinfecté"
+        ],
+        "culturale": [
+          "Solarisation du sol en saison chaude",
+          "Apport important de matière organique (fumier, compost)",
+          "Arracher et brûler les racines après récolte",
+          "Plantes de service : Tagetes (œillet d'Inde) en rotation ou en bordure"
+        ],
+        "biologique": ["Tourteau de neem incorporé au sol"],
+        "chimique_matieres_actives": [],
+        "avertissement_chimique": "Les nématicides chimiques sont dangereux et souvent interdits : AgriBot ne doit pas en recommander. Renvoyer vers un agent DPV."
+      },
+      "questions_diagnostic": ["En arrachant une plante malade, voyez-vous des boules ou renflements sur les racines ?"],
+      "niveau_confiance": "élevé",
+      "sources": ["S2", "S5", "S7"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_necrose_apicale",
+      "nom_fr": "Nécrose apicale (cul noir)",
+      "nom_local": null,
+      "type": "physiologique (non parasitaire)",
+      "agent": "Manque de calcium dans le fruit, causé surtout par une irrigation irrégulière",
+      "organes": ["fruits"],
+      "symptomes": [
+        "Tache d'abord vert-gris puis noire, sèche, cuir et enfoncée au bas du fruit (opposé à la tige)",
+        "Touche surtout les premiers fruits",
+        "Aucun insecte ni moisissure au départ"
+      ],
+      "ne_pas_confondre_avec": ["tomate_alternariose"],
+      "conditions_favorables": "Alternance sécheresse/arrosage abondant, forte chaleur, excès d'azote ou de potassium, sols salés",
+      "periode_senegal": "Saison chaude, parcelles irriguées irrégulièrement",
+      "lutte": {
+        "prevention": ["Arrosage régulier (goutte-à-goutte idéal)", "Paillage pour garder l'humidité", "Éviter les excès d'engrais azotés"],
+        "culturale": ["Retirer les fruits atteints (ils ne guérissent pas)"],
+        "biologique": [],
+        "chimique_matieres_actives": [],
+        "avertissement_chimique": "Ce n'est pas une maladie : aucun fongicide ni insecticide n'est utile. Préciser à l'agriculteur que le problème vient de l'arrosage."
+      },
+      "questions_diagnostic": ["La tache noire est-elle au bas du fruit, du côté opposé à la queue ?", "L'arrosage est-il irrégulier (parfois beaucoup, parfois rien) ?"],
+      "niveau_confiance": "élevé",
+      "sources": ["S5", "S7"],
+      "video_code": null
+    },
+
+    {
+      "code": "tomate_helicoverpa",
+      "nom_fr": "Chenille de la tomate / noctuelle des fruits",
+      "nom_local": null,
+      "type": "ravageur (insecte)",
+      "agent": "Helicoverpa armigera",
+      "organes": ["fruits", "fleurs", "jeunes pousses"],
+      "symptomes": [
+        "Trous ronds dans les fruits verts ou mûrs, souvent avec la chenille à l'intérieur",
+        "Fruits qui pourrissent après l'attaque",
+        "Chenille verte à brune, assez grosse (jusqu'à 3-4 cm)"
+      ],
+      "ne_pas_confondre_avec": ["tomate_tuta_absoluta"],
+      "conditions_favorables": "Présente dans la grande majorité des champs de tomate des Niayes ; dégâts plus forts en début de saison sèche (Diatte et al., 2018)",
+      "periode_senegal": "Saison sèche, surtout début de saison sèche",
+      "lutte": {
+        "prevention": ["Surveillance hebdomadaire des fruits et fleurs", "Pièges à phéromones pour détecter les vols d'adultes", "Éviter de cultiver près du coton ou du maïs très infestés"],
+        "culturale": ["Ramasser et détruire les fruits troués (ne pas les laisser au sol)", "Labour après récolte pour exposer les chrysalides"],
+        "biologique": ["Bacillus thuringiensis (Bt) sur jeunes chenilles", "Extrait de neem", "Préservation des parasitoïdes naturels (limiter les insecticides à large spectre)"],
+        "chimique_matieres_actives": ["émamectine benzoate", "indoxacarbe", "spinosad", "chlorantraniliprole"],
+        "avertissement_chimique": "Traiter les jeunes chenilles avant qu'elles n'entrent dans le fruit. Alterner les familles (résistances connues). Dose : étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": ["Les trous dans les fruits sont-ils gros et ronds, avec une chenille de plusieurs centimètres ?"],
+      "niveau_confiance": "élevé",
+      "sources": ["S1", "S2", "S3"],
+      "video_code": "tomate_helicoverpa"
+    },
+
+    {
+      "code": "tomate_tuta_absoluta",
+      "nom_fr": "Mineuse de la tomate (Tuta absoluta)",
+      "nom_local": null,
+      "type": "ravageur (insecte)",
+      "agent": "Tuta absoluta (petit papillon, larve mineuse)",
+      "organes": ["feuilles", "tiges", "fruits"],
+      "symptomes": [
+        "Plages ou galeries translucides puis brunes dans les feuilles (la chenille mange l'intérieur du limbe)",
+        "Déjections noires dans les mines",
+        "Petits trous et galeries dans les fruits, souvent sous le calice",
+        "Petite chenille verdâtre (moins de 1 cm)"
+      ],
+      "ne_pas_confondre_avec": ["tomate_helicoverpa", "mineuses Liriomyza (galeries fines en serpentin)"],
+      "conditions_favorables": "Ravageur invasif présent dans environ la moitié des champs des Niayes étudiés, surtout en fin de saison sèche (Diatte et al., 2018) ; s'adapte vite aux insecticides",
+      "periode_senegal": "Saison sèche, surtout fin de saison sèche",
+      "lutte": {
+        "prevention": ["Plants sains sans mines", "Pièges à phéromones (détection et piégeage de masse)", "Filets anti-insectes en pépinière"],
+        "culturale": ["Retirer et détruire les feuilles et fruits minés (sac fermé, enfouissement profond)", "Détruire les résidus et les solanacées sauvages après récolte"],
+        "biologique": [
+          "Bacillus thuringiensis (Bt)",
+          "Conservation de la punaise prédatrice Nesidiocoris tenuis et des autres auxiliaires (piste de lutte biologique étudiée au Sénégal par le CIRAD)",
+          "Extrait de neem"
+        ],
+        "chimique_matieres_actives": ["spinosad", "émamectine benzoate", "chlorantraniliprole", "indoxacarbe"],
+        "avertissement_chimique": "Alterner obligatoirement les familles d'insecticides : Tuta devient résistante très vite. Dose : étiquette homologuée CSP et agent DRDR/DPV."
+      },
+      "questions_diagnostic": ["Voyez-vous des taches transparentes dans les feuilles, avec des petits points noirs dedans ?", "La chenille est-elle petite (moins d'un centimètre) ?"],
+      "niveau_confiance": "élevé",
+      "sources": ["S1", "S6", "S2"],
+      "video_code": "tomate_tuta_absoluta"
+    },
+
+    {
+      "code": "tomate_acariens",
+      "nom_fr": "Acariens (araignées rouges)",
+      "nom_local": null,
+      "type": "ravageur (acarien)",
+      "agent": "Tetranychus spp. et Aculops lycopersici (acariose bronzée)",
+      "organes": ["feuilles", "tiges", "fruits"],
+      "symptomes": [
+        "Fines ponctuations jaunes ou blanchâtres sur les feuilles",
+        "Feuilles qui deviennent bronzées ou grisâtres puis sèchent",
+        "Fines toiles sous les feuilles et à l'extrémité des tiges (Tetranychus)",
+        "Tiges et fruits bronzés, liégeux (Aculops)"
+      ],
+      "ne_pas_confondre_avec": ["tomate_oidium", "manque d'eau"],
+      "conditions_favorables": "Temps chaud et sec, poussière, stress hydrique",
+      "periode_senegal": "Saison sèche chaude",
+      "lutte": {
+        "prevention": ["Irrigation suffisante (les plantes stressées sont plus attaquées)", "Limiter la poussière"],
+        "culturale": ["Retirer les feuilles très atteintes"],
+        "biologique": ["Soufre", "Macérations piment/ail (pratique citée dans les fiches bio Sénégal)", "Extrait de neem"],
+        "chimique_matieres_actives": ["soufre", "abamectine"],
+        "avertissement_chimique": "Les insecticides classiques sont souvent inefficaces sur acariens et tuent leurs prédateurs. Dose : étiquette homologuée CSP."
+      },
+      "questions_diagnostic": ["Avec une loupe ou en tapotant une feuille sur un papier blanc, voyez-vous de minuscules points qui bougent ?", "Y a-t-il de fines toiles ?"],
+      "niveau_confiance": "moyen",
+      "sources": ["S5", "S3"],
+      "video_code": null
+    }
+  ],
+
+  "sources": [
+    {
+      "id": "S1",
+      "reference": "Diatte M. et al. (2018). Arthropod pest complex and associated damage in field-grown tomato in Senegal. International Journal of Tropical Insect Science.",
+      "type": "article scientifique (revue à comité de lecture)",
+      "url": "https://link.springer.com/article/10.1017/S1742758418000061"
+    },
+    {
+      "id": "S2",
+      "reference": "RECA Niger (2017). Gestion intégrée des principaux ravageurs et maladies de la tomate. Document technique.",
+      "type": "fiche technique institutionnelle (Sahel)",
+      "url": "https://reca-niger.org/IMG/pdf/Document_technique_Tomate_Version17Septembre2017_light.pdf"
+    },
+    {
+      "id": "S3",
+      "reference": "KCOA Afrique (2025). Fiche technique : production biologique de la tomate au Sénégal (compilation ISRA-CDH, Agrisud, Agrécol Afrique, Enda Pronat, UCAD).",
+      "type": "fiche technique (agriculture biologique, Sénégal)",
+      "url": "https://kcoa-africa.org/wp-content/uploads/2025/10/Fiche-technique_production-biologique-Tomate-2.pdf"
+    },
+    {
+      "id": "S4",
+      "reference": "FAO / RADHORT. Techniques de production de semences de tomate au Sénégal.",
+      "type": "document FAO",
+      "url": "https://openknowledge.fao.org/server/api/core/bitstreams/f65c83bb-f7f5-42cb-b3ae-e14b49e7abfb/content"
+    },
+    {
+      "id": "S5",
+      "reference": "INRAE - Ephytia. Index maladies et ravageurs de la tomate.",
+      "type": "base de connaissances scientifique",
+      "url": "https://ephytia.inrae.fr/fr/C/4941/Tomate-Index-maladies-et-ravageurs-de-la-tomate"
+    },
+    {
+      "id": "S6",
+      "reference": "CIRAD - Agritrop. Prospections pour la mise au point d'une lutte biologique par conservation contre Tuta absoluta dans les cultures de tomate au Sénégal.",
+      "type": "publication de recherche",
+      "url": "https://agritrop.cirad.fr/592636/"
+    },
+    {
+      "id": "S7",
+      "reference": "CIRAD - Agritrop. Agronomie et défense des cultures de la tomate et de l'oignon en Afrique de l'Ouest.",
+      "type": "ouvrage de référence",
+      "url": "https://agritrop.cirad.fr/582914/"
+    },
+    {
+      "id": "S8",
+      "reference": "ISRA-CDH. Fiche technique Tomate (diffusée sur marcheagricole.sn).",
+      "type": "fiche technique institutionnelle Sénégal - À INTÉGRER EN PRIORITÉ",
+      "url": "https://marcheagricole.sn/wpfd_file/fiche-technique-tomate-isra-cdh/"
+    },
+    {
+      "id": "S10",
+      "reference": "Étude de la productivité et de la sensibilité de diverses variétés de tomate à la virose du jaunissement et de l'enroulement en cuillère des feuilles (TYLCV) au Sénégal.",
+      "type": "article scientifique",
+      "url": "https://www.researchgate.net/publication/272345681"
+    }
+  ]
+}

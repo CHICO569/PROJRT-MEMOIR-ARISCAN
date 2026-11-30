@@ -12,12 +12,17 @@ en conséquence.
 """
 
 import asyncio
+import logging
 
 import httpx
 
 from app.config import settings
+from app.services.http_client import obtenir_client_http
+
+logger = logging.getLogger(__name__)
 
 MAX_TENTATIVES_429 = 5
+MAX_TENTATIVES_RESEAU = 3
 
 MISTRAL_EMBED_URL = "https://api.mistral.ai/v1/embeddings"
 MISTRAL_EMBED_MODEL = "mistral-embed"
@@ -50,21 +55,37 @@ async def generer_embedding(texte: str, *, task_type: str = "RETRIEVAL_DOCUMENT"
     # des centaines d'appels, le tier gratuit Mistral a une limite de débit — sans
     # retry, tout l'import échouerait à la première limite atteinte au lieu de
     # simplement ralentir.
-    for tentative in range(MAX_TENTATIVES_429):
+    # Retry aussi sur erreur réseau/5xx (3 essais, 1 s d'attente) : juste après un
+    # redémarrage du backend, le 1er appel échouait parfois (connexion froide) et la
+    # question était alors traitée sans aucun contexte, en silence (bug réel 2026-10-08).
+    # Une 4xx autre que 429 (requête invalide) n'est pas rejouée : inutile.
+    essais_reseau = 0
+    essais_429 = 0
+    while True:
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(
-                    MISTRAL_EMBED_URL,
-                    headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
-                    json=payload,
-                )
-                if response.status_code == 429 and tentative < MAX_TENTATIVES_429 - 1:
-                    await asyncio.sleep(2 ** tentative)
-                    continue
-                response.raise_for_status()
-                break
+            response = await obtenir_client_http().post(
+                MISTRAL_EMBED_URL,
+                headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
+                json=payload,
+                timeout=timeout,
+            )
+            if response.status_code == 429 and essais_429 < MAX_TENTATIVES_429 - 1:
+                await asyncio.sleep(2 ** essais_429)
+                essais_429 += 1
+                continue
+            response.raise_for_status()
+            break
         except httpx.HTTPError as exc:
-            raise EmbeddingError(f"Échec de l'appel à l'API Mistral Embeddings : {exc}") from exc
+            retentable = not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code >= 500
+            essais_reseau += 1
+            logger.warning(
+                "Embedding échec %d/%d : %s %s", essais_reseau, MAX_TENTATIVES_RESEAU, type(exc).__name__, exc
+            )
+            if not retentable or essais_reseau >= MAX_TENTATIVES_RESEAU:
+                raise EmbeddingError(
+                    f"Échec de l'appel à l'API Mistral Embeddings : {type(exc).__name__} {exc}"
+                ) from exc
+            await asyncio.sleep(1)
 
     data = response.json()
     try:

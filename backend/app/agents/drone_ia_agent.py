@@ -1,25 +1,16 @@
 """Agent Drone/IA — méthodologie AgriScan+, sections 4.2 / 5.2 / 6.2.
 
-Remplace l'ancien stub (simulation aléatoire via random.Random) par un vrai pipeline
-en deux usages distincts :
+Trois usages, aucun ne fabrique jamais d'espèce :
 
-1. `classifier_image_unique()` — un seul point de mesure, pas de zonage. Compatible
-   avec l'usage historique (POST /api/diagnostic/fusion, flag simuler_drone_ia) pour
-   une petite parcelle. Utilise le vrai service d'inférence (services/
-   drone_inference_service.py) : retourne un statut explicite "modele_non_disponible"
-   tant qu'aucun modèle n'est configuré, plus jamais une espèce inventée au hasard.
+1. `classifier_image_unique()` — classe UNE photo avec le modèle BioCLIP (services/
+   drone_inference_service.py) ; utilisé par POST /api/ia/espece. Sans modèle
+   disponible : statut explicite "modele_non_disponible".
 
-   NOTE IMPORTANTE : ce chemin d'appel (routers/diagnostic.py) n'a jamais transmis de
-   vraie image — `simuler_drone_ia` était un booléen de simulation pure, sans
-   `image_ref` réellement exploité même dans l'ancien stub. Conséquence de cette
-   correction : tant que personne ne branche une vraie image sur ce chemin, l'appel
-   renverra désormais systématiquement "modele_non_disponible" au lieu d'une fausse
-   donnée — comportement plus honnête, mais un changement de comportement réel par
-   rapport à l'ancien stub qui produisait toujours un résultat plausible. Signalé
-   explicitement plutôt que corrigé silencieusement (ce chemin d'appel est hors
-   périmètre de la TÂCHE 1, qui porte sur le vrai pipeline batch/zonage ci-dessous).
+2. `agreger_especes_observees()` — résume en UN résultat Drone/IA les espèces des
+   photos confirmées par l'utilisateur ; c'est l'entrée de l'Agent Drone/IA dans la
+   fusion (POST /api/diagnostic/fusion, parcours petite et grande surface).
 
-2. `traiter_batch_images()` — le vrai cas d'usage de la méthodologie (section 6.2,
+3. `traiter_batch_images()` — usage de la méthodologie (section 6.2,
    grande parcelle) : classification d'un lot d'images géolocalisées + clustering
    spatial DBSCAN pour découper la parcelle en N zones homogènes + création des
    `ZoneHomogene` correspondantes en DB. Voir routers/drone.py pour l'endpoint.
@@ -45,6 +36,7 @@ TABLE_ESPECE_TEXTURE: dict[str, str | None] = {
     "Faidherbia_albida": "limoneux_fertile",
     "Anogeissus_leiocarpus": "limoneux",
     "Balanites_aegyptiaca": None,
+    "Acacia_tortilis": None,
 }
 
 # DBSCAN sur lat/lon en degrés décimaux (pas une vraie projection métrique — approxi-
@@ -60,6 +52,9 @@ DBSCAN_MIN_SAMPLES = 1
 
 SEUIL_CONFIANCE_ELEVE = 0.85
 SEUIL_CONFIANCE_MOYEN = 0.65
+# Espèce choisie par l'utilisateur à la place de la 1re proposition du modèle : seuil
+# "moyen" exactement — l'observation humaine compte, sans jamais atteindre "élevé".
+CONFIANCE_ESPECE_CORRIGEE = SEUIL_CONFIANCE_MOYEN
 
 
 def _niveau_confiance(score: float) -> str:
@@ -71,8 +66,7 @@ def _niveau_confiance(score: float) -> str:
 
 
 def classifier_image_unique(image_bytes: bytes | None) -> dict:
-    """Voir docstring module, usage n°1. `image_bytes=None` couvre le cas historique
-    où aucune image n'a jamais été transmise (simuler_drone_ia)."""
+    """Voir docstring module, usage n°1. `image_bytes=None` : aucune image fournie."""
 
     if image_bytes is None:
         return {
@@ -107,8 +101,64 @@ def classifier_image_unique(image_bytes: bytes | None) -> dict:
         "statut": "ok",
         "espece_identifiee": espece,
         "score_classification": score,
+        "alternatives": pred.get("top3", []),
         "texture": {"classe": texture_indiquee},
         "niveau_confiance": niveau_confiance,
+    }
+
+
+def agreger_especes_observees(observations: list[dict]) -> dict | None:
+    """Agrège les espèces repérées sur plusieurs photos (une entrée {"espece",
+    "confiance", "source"} par photo) en UN résultat Drone/IA au même format que
+    classifier_image_unique : l'espèce dominante (somme des confiances), sa confiance
+    moyenne et la texture qu'elle indique — jamais de texture si la confiance est
+    faible ou si l'espèce n'en indique pas. Retourne None si aucune photo exploitable.
+
+    source "ia" : 1re proposition du modèle confirmée -> probabilité du modèle.
+    source "corrigee" : l'utilisateur a choisi une autre espèce -> confiance fixée à
+    CONFIANCE_ESPECE_CORRIGEE (observation humaine : comptée, jamais "élevée")."""
+
+    photos = [
+        {
+            "espece": o.get("espece"),
+            "source": o.get("source", "ia"),
+            "confiance": CONFIANCE_ESPECE_CORRIGEE if o.get("source") == "corrigee" else o["confiance"],
+        }
+        for o in observations
+    ]
+    # Les photos où le modèle hésite (confiance "faible") ne comptent pas : elles
+    # diluaient l'espèce dominante avec du bruit. Si aucune photo n'est assez sûre, la
+    # source Drone/IA est simplement absente de la fusion (pas une texture inventée).
+    valides = [
+        o for o in photos
+        if o["espece"] in ESPECES_VALIDES and _niveau_confiance(o["confiance"]) != "faible"
+    ]
+    if not valides:
+        return None
+
+    poids: dict[str, float] = {}
+    for o in valides:
+        poids[o["espece"]] = poids.get(o["espece"], 0.0) + o["confiance"]
+    espece = max(poids, key=poids.get)
+    confiances = [o["confiance"] for o in valides if o["espece"] == espece]
+    score = sum(confiances) / len(confiances)
+    niveau = _niveau_confiance(score)
+
+    return {
+        "source": "drone_ia",
+        "statut": "ok",
+        "espece_identifiee": espece,
+        "score_classification": round(score, 4),
+        "nb_photos": len(valides),
+        # Vrai si au moins une photo de l'espèce retenue a été corrigée par l'utilisateur
+        # (affiché "espèce confirmée par l'utilisateur" dans le résultat).
+        "confirmee_par_utilisateur": any(
+            o["source"] == "corrigee" for o in valides if o["espece"] == espece
+        ),
+        # Traçabilité : chaque photo telle que comptée (persisté dans diagnostics.sources_json).
+        "photos": photos,
+        "texture": {"classe": TABLE_ESPECE_TEXTURE.get(espece) if niveau != "faible" else None},
+        "niveau_confiance": niveau,
     }
 
 

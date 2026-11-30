@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ForeignKey, Numeric, Integer, Text, DateTime, func
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -157,28 +157,75 @@ class ReferenceInstitutionnelle(Base):
     document_titre: Mapped[str | None] = mapped_column(Text, nullable=True)
     document_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     organisme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Zone géographique du document (4e revue, migration 009) — le corpus couvre des
+    # documents hors Sénégal (RECA Niger, ICRISAT Afrique...) ; affiché dans la source
+    # citée quand != Sénégal, voir _formater_references dans routers/agribot.py.
+    zone: Mapped[str | None] = mapped_column(Text, nullable=True)
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     contenu: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Conversation(Base):
+    """Regroupement des messages AgriBot en discussions distinctes (2026-10-01, étape 1/2
+    : mémoire multi-tours d'abord — voir routers/agribot.py::post_repondre —, panneau
+    d'historique ensuite). `titre` par défaut généré depuis le début du 1er message."""
+
+    __tablename__ = "conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    titre: Mapped[str] = mapped_column(Text, nullable=False, default="Nouvelle conversation")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MessageAgriBot(Base):
-    """Historique de conversation AgriBot (refonte 2026-09-24) — question et réponse
-    persistées en 2 lignes séparées (role user/assistant), pour donner un vrai
-    historique court au prompt système (voir services/agribot_contexte.py) au lieu de
-    repartir de zéro à chaque message. `intention`/`sources` uniquement renseignés sur
-    les lignes assistant."""
+    """Historique de conversation AgriBot (refonte 2026-09-24, étendu 2026-10-01) —
+    question et réponse persistées en 2 lignes séparées (role user/assistant), pour
+    donner un vrai historique court au prompt système (voir services/agribot_contexte.py)
+    au lieu de repartir de zéro à chaque message. `intention`/`sources`/`videos`
+    uniquement renseignés sur les lignes assistant. `conversation_id` regroupe les
+    messages d'une même discussion — nullable pour rester compatible avec les lignes
+    écrites avant cette colonne (migration 007, sans conversation_id)."""
 
     __tablename__ = "messages_agribot"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("conversations.id"), nullable=True)
     role: Mapped[str] = mapped_column(Text, nullable=False)
     contenu: Mapped[str] = mapped_column(Text, nullable=False)
     intention: Mapped[str | None] = mapped_column(Text, nullable=True)
     sources: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    videos: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # fiabilite (migration 012, 2026-10-01) : nécessaire pour réafficher à l'identique
+    # une ancienne conversation rouverte depuis le panneau d'historique — calculée à
+    # chaque réponse mais jamais persistée avant cette colonne.
+    fiabilite: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RessourceVideo(Base):
+    """Vidéos Access Agriculture en wolof/français (4e revue AgriBot, 2026-09-25) —
+    catalogue fourni par l'utilisateur (supabase/migrations/008_ressources_video.sql),
+    peuplée une fois par script, jamais par le backend à l'exécution. `theme`/`cultures`
+    sont utilisés par agribot_videos.py pour un matching par mots-clés déterministe
+    (pas d'embedding : 91 lignes, un simple index texte suffit)."""
+
+    __tablename__ = "ressources_video"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    titre: Mapped[str] = mapped_column(Text, nullable=False)
+    titre_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
+    theme: Mapped[str] = mapped_column(Text, nullable=False)
+    cultures: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    langue: Mapped[str] = mapped_column(Text, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    url_fr: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    licence: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class SavoirAvecScore(Base):

@@ -4,7 +4,7 @@ import { Map as MapIcon, Info, Filter, Loader2 } from 'lucide-react';
 import BackButton from '../components/BackButton';
 import { useAuth } from '../App';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 // Centre par défaut : bassin arachidier Kaolack-Saloum (même point de repli que
 // SoilAnalysisFlow.tsx), utilisé tant qu'aucune parcelle réelle n'est chargée.

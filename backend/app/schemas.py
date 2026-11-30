@@ -25,6 +25,15 @@ class AgriBotRepondreRequest(BaseModel):
     # cas Mode Démo/sans compte où l'analyse n'est jamais persistée en base (voir
     # SoilAnalysisFlow.tsx::persistanceActive).
     resume_session: str | None = None
+    # Optionnel (revue 2026-09-24, 4e passe) : si fourni, force la parcelle utilisée
+    # pour [DONNÉES_PARCELLE] au lieu de "la dernière analysée" — prépare un futur
+    # sélecteur multi-parcelles côté frontend (pas encore construit aujourd'hui).
+    parcelle_id: uuid.UUID | None = None
+    # Mémoire multi-tours (2026-10-01) : si fourni, charge l'historique récent de CETTE
+    # conversation pour qu'AgriBot comprenne "et pour le piment ?" sans tout répéter.
+    # Omis -> une nouvelle conversation est créée (son id est renvoyé dans la réponse,
+    # à renvoyer sur les messages suivants de la même discussion).
+    conversation_id: uuid.UUID | None = None
 
 
 class AgriBotChatRequest(BaseModel):
@@ -130,6 +139,19 @@ class CapteurMesuresInput(BaseModel):
     luminosite_lux: float | None = None
 
 
+class EspeceObservee(BaseModel):
+    """Une espèce bio-indicatrice repérée sur une photo par le modèle BioCLIP
+    (POST /api/ia/espece) : meilleure espèce + sa probabilité."""
+
+    espece: str
+    confiance: float = Field(ge=0, le=1)
+    # "ia" : l'utilisateur a confirmé la 1re proposition du modèle (confiance = probabilité
+    # du modèle). "corrigee" : il a choisi une autre espèce ; le backend impose alors une
+    # confiance fixe (voir drone_ia_agent.CONFIANCE_ESPECE_CORRIGEE), quelle que soit la
+    # valeur envoyée.
+    source: Literal["ia", "corrigee"] = "ia"
+
+
 class FusionDiagnosticRequest(BaseModel):
     """Entrée de POST /api/diagnostic/fusion : coordonnées pour l'Agent SoilGrids +
     résultats du test pédologique manuel pour l'Agent Pédologique + mesures capteur
@@ -138,17 +160,20 @@ class FusionDiagnosticRequest(BaseModel):
 
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    test_pedologique: TestPedologiqueInput
+    # Optionnel (parcours "grande surface") : le test pédologique manuel vient APRÈS une
+    # première fusion SoilGrids + photos + capteur, pour affiner le résultat.
+    test_pedologique: TestPedologiqueInput | None = None
     mesures_capteur: CapteurMesuresInput | None = None
-    # Agent Drone/IA = STUB (voir drone_ia_agent.py) : pas de vraie image à envoyer
-    # pour l'instant. simuler_drone_ia déclenche la simulation ; drone_ia_graine fixe
-    # le tirage aléatoire pour des tests reproductibles.
-    simuler_drone_ia: bool = False
-    drone_ia_graine: int | None = None
+    # Espèces repérées sur les photos (une entrée par photo confirmée par l'utilisateur),
+    # seule entrée de l'Agent Drone/IA dans la fusion (parcours petite et grande surface).
+    especes_observees: list[EspeceObservee] | None = None
     # Optionnel : si fourni, le résultat est persisté dans la table `diagnostics`
     # (colonne zone_id, clé étrangère vers zones_homogenes). Omis -> comportement
     # inchangé, aucune écriture DB (voir database.obtenir_session).
     zone_id: uuid.UUID | None = None
+    # Diagnostic initial créé à l'ouverture de l'analyse (POST /api/analyse/initialiser) :
+    # la fusion le COMPLÈTE au lieu d'en insérer un second.
+    diagnostic_id: uuid.UUID | None = None
 
 
 class SavoirEndogeneCreate(BaseModel):
@@ -233,6 +258,12 @@ class ITKRequest(BaseModel):
     npk_disponible: dict | None = None
     efficience_irrigation: float = 0.9
     culture: str | None = None
+    # Résumé de la fusion (sortie "fusion" de POST /api/diagnostic/fusion : regle_appliquee,
+    # divergences, recommandation, ph) — optionnel, reporté dans la traçabilité de l'ITK.
+    fusion_diagnostic: dict | None = None
+    # Suggestion vidéo contextuelle par section ITK (2026-10-02) — voir
+    # services/itk_videos.py. Défaut fr, cohérent avec le reste de l'app.
+    langue: Literal["fr", "wo"] = "fr"
     # Optionnels : si les deux sont fournis, le résultat est persisté dans la table
     # `itk` (zone_id + diagnostic_id, toutes deux NOT NULL dans le schéma — voir
     # supabase/schema.sql). diagnostic_id est typiquement l'id retourné par un appel

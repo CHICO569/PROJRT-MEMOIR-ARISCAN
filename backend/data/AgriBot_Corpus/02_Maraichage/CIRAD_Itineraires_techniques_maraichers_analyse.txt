@@ -1,0 +1,634 @@
+Quelques éléments d’analyse sur les itinéraires techniques  
+pratiqués par les  producteurs d’oignon  
+de la vallée du fleuve Sénégal 
+
+Dieynaba BA 
+Hélène DAVID-BENZ 
+Joël HUAT 
+
+Document de travail 
+
+Juillet 2001 
+
+ISRA, BP 240, St.Louis, Sénégal. Tél : (221)961.17.51, fax : (221)961.18.91 
+Introduction 
+
+Dans la moyenne vallée du fleuve Sénégal, l’oignon a connu un développement très rapide 
+dans la seconde moitié des années 90. De moins de  500 ha au début de la décennie, il a atteint 
+2775 ha durant la campagne de saison froide 98 /99 (chiffres SAED). Cette dynamique a été 
+impulsée pour l’essentiel par les producteurs e ux-mêmes, les structures publiques ayant été 
+jusqu’à présent très peu impliquées dans cette spéculation. Pour mieux ce rner le contexte de 
+développement de l’oignon dans la vallée, évaluer la rentabi lité de cette spéculation, apporter 
+un diagnostic général de ces atouts et de ces cont raintes, une analyse globale de la filière a été 
+entreprise par le PSI en 1999 (BA, 99). Le présent document fait su ite à ce travail ; les 
+données présentées en sont issues.    
+Dans cette deuxième phase de l’analyse, une perspective plus agronomique est adoptée. Nous 
+nous intéresserons aux principales opérations cultu rales sur lesquelles le s suivis de parcelles 
+ont apporté des informations, en les mettant en  parallèle aux rendements observés. Toutefois, 
+l’objectif initial de l’étude entreprise en  1999 était plus économique d'agronomique. 
+Beaucoup de variables nécessaires à une réelle analyse de l’élaboration du rendement n’ont 
+pas été mesurés. Il ne peut donc s’agir ici que d’une première approche ; ce travail ne prétend 
+point aboutir à la recommandation d’un itinér aire technique type pour l’oignon. Nous 
+souhaitons seulement faire ressortir les pratique s des producteurs en terme de calendrier, de 
+fréquence d’irrigation, de niveau de fertilisat ion, et identifier les seuils critiques pour ces 
+principaux paramètres. L’intérêt de ce travail se situe dans la comparaison entre les pratiques 
+des producteurs et non plus entre leurs pratiques et un modèle conçu.  
+
+Cette étude porte sur un échantillon de 110 pa rcelles suivies durant la campagne de CSF 
+98/99, dans quatre villages du département de Podor : 
+¾ Niandane et Guia choisis pour leur expérience dans la culture de l’oignon ; 
+¾ Wouro Madiou pour sa pratique de la technique des bulbilles ; 
+¾ Et Guédé Chantier qui venait juste de se lancer dans la production. 
+
+Dans la première phase de l’analyse (BA, 99), nous avions dégagé quatre classes sur la base 
+de critères technico-économique s (calendrier, niveau d’intensification, charges totales, 
+rendement , nombre d’années d’expérience) :  
+¾ La classe des intensifs performants ; 
+¾ La classe des intensifs moyennes ; 
+¾ La classe des débutants ; 
+¾ La classe des peu intensifs. 
+Le rendement moyen approchait 13 t/ha et celui de  la classe la plus performante était de 17,5 
+t/ha.  
+
+I. L’analyse des résultats 
+
+Pour faire ressortir plus clairement les parc elles où les meilleurs rendements ont été obtenus 
+(rendements supérieurs à 18/ha), elles ont été identifiées de façon différenciée sur les 
+graphiques qui suivent. NB : Cette différenciation ne vise qu’une meilleure lisibilité ; il ne 
+s’agit pas d’un type de parcelles différentes. 
+
+Pour l’analyse des dates de semis et la durée de la pépinière, les cas de production de bulbilles 
+(16 parcelles) ont été retirés de l’échantillon. Pour toutes les autres paramètres, ces parcelles 
+ont été prises en compte.  
+
+L’ensemble de ces parcelles, situées en périphérie de la cuvette de Nianga, sont distantes entre 
+elles de 20 km au maximum.  Les sols sont de types hollaldés ou f ondés. Presque tous les 
+producteurs utilisent la variété Violet de Galmi (3/110 ont utilisé Noflay).  
+
+1. La pépinière 
+
+1.1 La date de semis 
+Rendement en fonction de la date de semis
+1/7 31/7 30/8 29/9 29/10 28/11 28/12
+Date de semis
+Rendement (t/ha)
+
+Les semis s’étalent entre juillet et décembre, avec une moyenne début octobre. Pour des dates 
+identiques les rendements sont très hétérogènes.  Le graphique montre tout de même que pour 
+les repiquages les plus précoce s (antérieurs au 15 août) auc un rendement inférieur à 12 t/ha 
+n’a été observé et que l’espérance de rendement diminue nettement à partir du 15 
+novembre. Les meilleurs rendements ont été obtenus pour des semis situés entre début août et 
+mi-novembre, soit une amplitude de plus de trois mois et demi. Ceci laisse aux producteurs la 
+latitude d’orienter la main d’ œuvre vers les tâches les plus urgentes des cultures les plus 
+exigeantes et remettre à plus tard le semis sans réduire de façon significative les rendements.  
+
+La date de semis recommandée se situe entre le 15 octobre et le 15 novembre pour le Violet 
+de Galmi. La limite supérieure est donc confir mée dans nos observations. Par contre de bon 
+rendements ont également été observés avec des semis plus précoces (à partir de mi-août).  
+
+1.2. L’âge de la pépinière 
+Rendement en fonction de la durée de 
+pépinière
+Durée de pépinière (j)
+Rendement (t/ha)
+Meilleurs parcelles Autres
+
+La moyenne est de 58 jours, avec un coefficient de variation de 38%. De bons rendements ont 
+été obtenus avec des pépinières de 30 à 90 j. Les rendements les plus élevés se situent entre 
+60 et 80 j de pépinière . L’âge de la pépinière pris à pa rt n’est toutefois pas non plus un 
+indicateur suffisant pour explique r le rendement : des résultats très hétérogènes sont observés 
+même durant cette période.  
+
+Là aussi, l’âge de la pépinière n’apparaît pas comme un facteu r très contraignant pour le 
+producteur. En effet, celui-ci semble avoir la lati tude de repiquer entre 1 mois et jusqu’à trois 
+mois après le semis, en fonction de l’état de développement des plants, de la disponibilité en 
+main-d’œuvre et de la réalisation des façons culturales. Il arrive souve nt qu’il y ait des retards 
+dans le travail du sol, les prestataires de services étant très sollicités, mais repiquer des plants 
+un peu âgés ne semble pas trop préjudiciable à cette  culture, sous réserve que les plants soient 
+correctement fertilisés et arrosés.  
+
+2. La mise en culture 
+
+2.1. La date de repiquage 
+Rendement en fonction de la date de repiquage
+1/9 1/10 31/10 30/11 30/12 29/1 28/2
+Date de repiquage
+Rendement (t/ha)
+
+Les meilleurs rendements ont été obtenus sur le s parcelles dont le repiquage a eu lieu 
+entre mi-octobre et fin décembre . A partir de début janvier, ils ont chuté en dessous de 15 
+t/ha. La marge de manœuvre laissée aux producte urs sur la date de repiquage est également 
+relativement large, mais les repiquages très ta rdifs sont préjudiciables au rendement. Ceci 
+peut être lié aux températures élevées en période de bulbaison (cf. courbes de températures en 
+annexe), qui conduisent à des bulbes de calibre réduit.   
+Date de repiquage et rendement
+3%
+17%
+34%
+27%
+19%
+0%
+5%
+10%
+15%
+20%
+25%
+30%
+35%
+40%
+Sept. Oct. Nov. Dec. Jan.
+%  des parcelles
+rendement (t/ha)
+Date de repicage Rendement
+
+Les repiquages précoces peuvent toutefois conduire à un taux pl us élevé de floraison, du fait 
+des faibles températures de décembre et janvier (DE BON, 1983 et  1985). La tendance à 
+fleurir dès la première année précoce est en effet l’une des caractéristiques du Violet de Galmi 
+(DE BON, 1987) et ce phénomène est très larg ement observé dans la vallée. Pour notre 
+échantillon, ce taux de floraison est de 38% (sur 47 parcelles 1), mais il n’apparaît pas de 
+relation entre la date de repiquage et la floraison (NB : les parcelles les plus précoces sont 
+sous représentées ; les 
+comptages ont débuté 
+la seconde quinzaine 
+de février alors que 
+certaines parcelles 
+étaient déjà récoltées). 
+On peut supposer que 
+l’effet de la qualité de 
+la semence masque les 
+variations liées au 
+calendrier. Les 
+données recueillies sur 
+l’origine des semences 
+utilisées ne sont 
+malheureusement pas 
+suffisamment précises 
+pour être exploitées.  
+Taux de floraison en fonction de la date de repiquage
+0%
+10%
+20%
+30%
+40%
+50%
+60%
+1/9/98 1/10/98 31/10/98 30/11/98 30/12/98 29/1/99
+Date de repiquage
+Taux de  floraison
+
+1 . Seuls les comptages à plus de 90 jours après le repiquage ont été retenus.    
+La date de repiquage recommandée (du 1 er au 15 janvier) apparaît restrictive et plutôt tardive. 
+Nos observations montrent que des rendements satisfaisants peuvent être obtenus avec des 
+repiquages entre mi-octobre et fin décembre. Au  delà, les rendements vont décroissants. Des 
+repiquages précoces permettent d’ espérer des rendements supérieu rs, de limiter le risque de 
+développement de thrips, et de bénéficier des prix rémunérateurs du début de la campagne. 
+Toutefois, dans une optique de production d’oignons aptes à la conservation, la diminution du 
+taux de floraison est sans dout e à privilégier par rapport aux rendements. Dans ce cas, un 
+repiquage plutôt tardif peut limiter les risque s de floraison, mais l’élément essentiel demeure 
+l’utilisation de semences sélectionnées.  
+
+2.2.  La densité de repiquage 
+
+ Rendement en fonction de la densité de 
+repiquage
+100000 150000 200000 250000 300000 350000 400000 450000
+Nb de plants/ha
+Rendement (t/ha)
+
+La densité moyenne est de 200 000 plants/ha, avec un coefficient de variation de 25%. Ces 
+valeurs sont plutôt faibles par rapport aux recommandations (250 000 à 400 000 plants/ha, 
+pour les billons écartés d’environ 90 cm). Mais ce facteur n’apparaît pas ici déterminant pour 
+le rendement, contrairement à ce qui est coura mment rencontré dans la  littérature (PAGES, 
+97).  
+
+2.3. La durée du cycle 
+
+La moyenne du cycle est de 137 jours (après repi quage), avec un coefficient de variation de 
+21%.  Pour 14% des parcelles, le cycle a été in férieur à 110 jours, soit vraisemblablement une 
+récolte avant maturité complète.  
+
+La durée de ce cycle apparaît indé pendance de la durée de la pépinière. Il faut rappeler que le 
+choix des dates de récolte est fortement influen cé par la situation du marc hé et les stratégies 
+de commercialisation du producteur (recher che de vente précoce ou tardive) et non pas 
+uniquement par l’état de maturité des bulbes.  
+Durée de la pépinière et durée du c ycle (du 
+repiquage à la récolte)
+0 2 04 06 08 0 1 0 0 1 2 0 1 4 0
+Durée de pépinière (j)
+Durée du cycle (j)
+
+Pour c’est trois paramètres (date de semis, de repiquage et durée de pépinière), l’oignon 
+présente plus de souplesse que bon nombre de spéculations. Ceci constitue un atout important, 
+différents chantiers devant souvent  être menés en parallèle au cours des 3 derniers mois de 
+l’année (riz d’hivernage, mise en place des cult ures de décrue, pépinièr es et repiquage de la 
+tomate). C’est en fonction des disponibilités en main-d’œuvre (afin d’éviter le recours à de la 
+main-d’œuvre salariée) et des stratégies de  commercialisation (récolte précoce, pour une 
+vente immédiate, ou récolte plus tardive, avec une perspective de stockage) que le calendrier 
+doit être établi, plus qu’avec un objectif limité à la maximisation du rendement. 
+
+3. L’irrigation   
+
+Les besoins en eau sont plus importants au début de la bulbaison que durant les stades 
+végétatifs (LEROY, 1994). En se basant sur les travaux de PAGES (1997), nous avons 
+considéré ici que la bul baison a lieu environ 70 jours après le repiquage. Une première phase 
+est donc définie du repiquage au début de la bul baison et une deuxième phase de la bulbaison 
+à la dernière irrigation.  
+
+♦ Phase 1 : phase de développement de la plante 
+
+Rendement en fonction du nombre d'irrigation 
+en phase 1
+0123456789 1 0 1 1
+Nombre d'irrigations
+Rendement (t/ha)
+Rendement et fréquence d'irrigation en phase 
+0 1 02 03 04 05 06 07 08 0
+E cart entre deux irrigations
+Rendement (t/ha)
+Meilleurs rendements Autrtes
+
+Les meilleurs rendements sont ob tenus pour des intervalles d’irrigation compris entre 
+12 et 23 jours soit 3 à 6 irrigations dans les 70 premiers jours. Ils atteignent le maximum pour 
+un intervalle d’irrigation de 12j (6 irrigations). La performance diminue nettement en deçà de 
+12 jours et au delà de 25 jours (moins de 15t/ha). 
+
+♦ Phase 2 : phase de bulbaison 
+
+Rendement en fonction du nombre d'irri gations  en 
+phase 2
+012345678
+Nombre d'irrigations
+Rendement (t/ha)
+Meielleurs rendements Autres
+Pendant la bulbaison, l’optimum observé se situe autour d’une fréquence de 12 à 15 
+jours. Les meilleurs rendements ont été obtenus jusqu’à une fréquence d’irrigation de 20 
+jours soit entre 1 et 7 irrigations, avec une sensibilité moins élevée qu’au cours de la première. 
+
+La fréquence d’irrigation ne 
+constitue toute fois pas un 
+indicateur suffisant, les 
+doses par irrigation n’étant 
+pas connues. De plus, le 
+type de sol et les facteurs 
+climatiques devraient 
+également être intégrés 
+pour analyser plus finement 
+les besoins en eau.  
+Rendement en fonction de la fréquence d'irri gation 
+en phase 2 
+demen
+0 1 02 03 04 05 06 0
+Ecart entre deux irrigation (j)
+Ren t (t/ha)
+
+ Rendt(t/ha) Rendt meilleur (t/ha)
+
+4. La fertilisation  
+
+Faute d’avoir une bonne connaissance de la disponibilité  en éléments minéraux dans les sols 
+en début de cycle et des exportations dans les conditions de culture de la vallée, les 
+« recommandations »  ne peuvent qu’être que des ordres de grandeur.   
+
+a. Fiche technique CDH2
+     Fond :  25 N   25 P   50 K 
+     Entretien :    60 à 90 N 60 à 90 P 120 à 180 K (en 3 apports fractionnés) 
+
+b. Fiche technique du Projet Garoua 3
+20 t fumier +  140 N  180 P  180 K     (P et K en fond et N en entretien) 
+
+c. Memento de l’agronome4  
+     Fond : 60 N  75 P  85 K 
+     Entretien : 45 N    50 K   
+
+d. Fiches techniques CIRAD/INERA5
+20 t/ha de fumier enfoui 2 mois avant la plantation 
+Fond :     180 P  180 K 
+Fumure azotée : 140 N (en 2 apports : 2 sem. et 5 sem. après repiquage)  
+
+Compte tenu du pouvoir fixateur assez élevé des sols de la va llée et de leur faiblesse en 
+humus, les ordres de grandeur s suivants peuvent être retenus 6 : 150 N , 150 P, 200 K (pour 
+des niveaux de rendement entre 20 et 30 t/ha). 
+
+2 . CDH (non daté). Fiches techniques cultures maraîchères, CDH-ISRA, Dakar, Sénégal. 
+3 Ministère de la recherche scientifique et technique, 1992. Fiche technique. Conservation des oignons en milieu 
+paysan dans le Nord-Cameroun. IRA, Projet Garoua II , Station de Garoua. 12 p. 
+4 . Ministère de la coopération et du développement, 1991. Mémento de l’agronome. Paris. 1635 p.  
+5 . D’HARONDEL DE HAYES J, TRAORE G. 1990. Cultures maraîchères en zone soudano-sahélienne. 
+Recueil de fiches techniques. CIRADT-IRAT, INARA-CNRST, Montpellier, 79 p. 
+6 . Communication personnelle de J. Pagès. 
+4.1. Les engrais utilisés 
+
+Fumure de fond : fréquence et type d'engrais utilisés   N = 109 
+Type d’engrais   10-10-20 18-46-0 9-23-30 KCl Total 
+Nombre de parcelles 
+concernées 6 38 1 1 45 
+% des parcelles 6% 35% 1% 1% 41% 
+Dose moyenne (kg/ha)* 159  209 240 117  
+* pour les parcelles ayant appliqué cette formule d’engrais 
+
+Fumure d'entretien : fréquence et type d'engrais utilisés   N = 109 
+Type d’engrais 10-10-20 18-46-0 9-23-30 Urée Total 
+Nombre de parcelles 
+concernées 33 60 3 87 107 
+% des parcelles 30% 55% 3% 80% 98% 
+Dose moyenne (kg/ha)* 238 169 115 214  
+* pour les parcelles ayant appliqué cette formule d’engrais 
+NB : le total est différent de la somme des valeurs par type d’engrais, plusieurs formules pouvant être utilisées 
+sur une même parcelle.   
+
+Le type de fertilisation adopté par la majorité des producteurs apparaît peut adéquat :   
+- l’apport d’engrais de fond reste minoritaire (41% des parcelles) ; 
+- le type d’engrais utilisé est peu a pproprié (18.46.0 peut être utilisé comme 
+« starter » mais il est déséquilibré en  potasse ; l’urée va favoriser un 
+développement rapide du bulbe, au détriment de la qualité).   
+
+4.2.  Apport en azote 
+
+La dose moyenne observée est le 
+117 kg/ha, avec un coefficient 
+de variation de 71%. Environ un  
+quart des parcelles a reçu une 
+dose qui peut être estimée 
+adéquate (entre 120 et 180 
+kg/ha). 60% sont en dessous et 
+17% au dessus (ces cas de 
+surdosage favoriseraient une 
+croissance rapide, mais au 
+détriment de la qualité). 
+Distribution des doses d'azote
+0%
+2%
+4%
+6%
+8%
+10%
+12%
+14%
+16%
+18%
+20%
+0-30
+60-90
+120-150
+180-210
+240-270
+300-330
+360-390
+420-450
+480-510
+540-570kg/ha
+pourcentage de parcelles
+
+Contrairement à ce qui est 
+rencontré dans la littérature 
+(DE BON, 1985 ; LEROY, 
+1994), il n’apparaît pas sur 
+notre échantillon de relation 
+directe entre la dose d’azote et 
+le rendement (R2=0,12). De 
+bons rendements ont été 
+obtenues avec des doses 
+inférieures à 100 kg/ha (effet 
+précédent ? fractionnement ? 
+fertilité chimique du sol ?), et 
+d’autres facteurs limitants 
+semblent être intervenus dans 
+les cas de faibles rendements 
+malgré un apport azoté 
+important.  
+Rendement et apport d'azote
+0 100 200 300 400 500 600
+N (kg/ha)
+rendement (t/ha)
+
+♦ Apport de P 
+
+L’apport moyen est de 86 kg/ha, 
+avec un coefficient de variation 
+de 76%. Pour la grande majorité 
+des parcelles (7 8%), les doses 
+apportées apparaissent donc 
+inférieures à ce qui peut être 
+recommandé. Très peu sont au 
+dessus.  
+Distribution des doses de phosphore
+0%
+5%
+10%
+15%
+20%
+25%
+30%
+0-30
+30-60
+60-90
+90-120
+120-150
+150-180
+180-210
+210-240
+240-270
+270-300
+300-330
+330-360
+360-390
+390-420
+420-450
+450-480kg/ha
+pourcentage des parcelles
+
+Rendement et apport de phosphate
+0 100 200 300 400 500
+P (kg/ha)
+rendement (t/ha)
+
+La corrélation entre l’apport en P et le 
+rendement est faible (R2 = 0,21). De 
+bons rendements ont été observés 
+avec des doses de tout ordre. Il faut 
+en effet rappeler que le phosphate 
+joue davantage sur la qualité de 
+l’enracinement, que sur le rendement 
+lui-même. 
+
+4.4. L’apport de K 
+Distribution des doses de potasse
+0%
+10%
+20%
+30%
+40%
+50%
+60%
+70%
+80%
+0-30 30-60 60-90 90-
+270kg/ha
+pourcentage des parcelles
+Un déficit général en potasse apparaît de façon nette : 76% n’ont reçu aucun engrais contenant 
+de la potasse, la moyenne est de 18 kg/ha (CV = 28%).  
+L’impact de la potasse sur le rendement n’est pas perceptible sur les rendements (R2 = 0,03).  
+
+Rendement et apport de potasse
+0 2 04 06 08 0 1 00 1 2
+K (k g/ha)
+rendement (t/ha)
+
+L’absence de données sur la composition chimique des parcelles enquêtées limite bien-sûr les 
+possibilités d’analyse des résultats.  
+
+5. Le niveau global des charges  
+
+Les charges totales illustrent le niveau d’inte nsification en capital. La  différenciation jouera 
+principalement sur les doses et la qualité des semences utilis ées, les doses d’engrais, et 
+l’utilisation de produits phytosanitaires (pour le travail du sol, 1 offsetage + 1 billonnage sont 
+généralisés). Les charges en main-d’oeuvre ne sont pas prises en compte ici : excluant la main 
+d’œuvre familiale, elles ne peuvent servir d’indi cateur de l’intensité du travail apporté à la 
+parcelle (de plus, une part importante des ch arges en main d’œuvre sont des charges de 
+récolte et non d’entretien de la parcelle).  
+Le coefficient de corrélation très faible (R2=  0,11) indique une valori sation très hétérogène 
+des intrants, qui dénote une faible maîtrise de l’itinéraire technique.  
+
+Rendement et charges de production (hors 
+main d'œuvre)
+0 200 000 400 000 600 000 800 000
+Charges totales (FCFA/ha)
+Rendement (t/ha)
+
+La relation apparaît un peu plus nettement si l’on ne considère que le s charges en engrais 
+(R2= 0,25). Il semble ainsi difficile de dé passer 15 t/ha avec des charges en engrais 
+inférieures à 50 000 FCFA/ha.  
+Rendement et charges en engrais
+0 50 000 100 000 150 000 200 000 250 000 300 000
+Charges totales (FCFA/ha)
+Rendement (t/ha)
+
+Conclusion    
+
+Cette étude porte essentiellement sur la condu ite de la pépinière, l’irrigation en pleine 
+parcelle, le niveau de fertilis ation, que l’on peut considérer co mme des facteurs essentiels de 
+détermination du rendement de l’oignon. Toutefois, pris isolement, chacun de ces facteurs ne 
+permet pas d’expliquer le rendements. Une analyse multivariée serait nécessaire pour faire 
+ressortir les plus déterminants. De plus, de s observations complément aires (type de sol, 
+enherbement, dates d’épandage, qualité des semences, composantes du rendement…) 
+devraient être prises en compte.  
+
+Quelques tendances peuvent toutefois être retenues : 
+
+♦ Les dates de repiquage ont une influence non négligeable sur le rendement. Selon les 
+objectifs poursuivis, le producteur peut opter pour différentes stratégies :  
+- démarrer précocement sa campagne, pour produire un oignon précoce, avec un 
+rendement élevé mais un risque de floraison également élevé. La faible qualité 
+de l’oignon obtenu sera peu pénalisante si le produit arrive en tout de début de 
+saison sur le marché, alors que les prix sont élevés. 
+- Privilégier la qualité, pour valoriser au mieux sa production en pleine période 
+de commercialisation ou pour la stocker, en semant plus tardivement, quitte à 
+réduire de potentiel de rendement. 
+
+♦ Les pratiques de fertilisation sont très éloignées de ce qui peut être recommandé. Les 
+apports sont généralement insuffisants par rapport aux normes recommandées et surtout 
+déséquilibrés, au profit de l’azote, ce qui es t nettement préjudiciable à la qualité des 
+bulbes récoltés.  
+
+♦ Un attention particulière devrait être appo rtée au problème de fl oraison en première 
+année : elle est généralisée dans la zone et semble devoir être attribuée davantage à la 
+qualité des semences qu’aux calendriers de culture.    
+
+Bibliographie :  
+
+BA D., 1999. Etude des performances technico- économiques de la filière oignon de la vallée. 
+Mémoire de fin d’études, ENSA, Thiès. 87 p. + annexes.  
+
+DAVID-BENZ H., BA D. 2000. L’oignon dans la va llée du fleuve Sénéga l, une filière en 
+émergence. In : LEGOUPIL et al. Pour un déve loppement durable de l’agriculture irriguée 
+dans la zone soudano-sahélienne. Synthèse des ré sultats du Pôle régional de recherche sur les 
+systèmes irrigués (PSI/CORAF). Dakar. pp. 188-213. 
+
+D’ARONDEL DE HAYES J., TRAOR G., 1990. Cultures maraîchères en zone soudano-
+sahélienne. Recueil de fiches techniques. CIRAD-IRAT, INERA-CNRST. 79 p. 
+
+DE BON, 1983. Expérimentation sur les cultures maraîchères en Mauritanie. L’agronomie 
+tropicale, 1983 / n°1. IRAT, Paris. pp. 56-77.  
+
+DE BON H., 1985. Travaux sur l’oignon en Afrique soudano-sahélienne. CIRAD-IRAT, Fort 
+de France. 25 p. 
+
+DE BON H., 1987. Développement de l’oignon ( Allium cepa L .) en zone tropicale . Etude 
+particulière de la variété Violet de Galmi. Thèse de doctorat, INAPG , Paris. 155 p. 
+
+LEROY M., 1994. Cause de variation du rend ement de l’oignon à la réunion. Mémoire 
+d’ingénieur, INAPG ; Paris. 57 p.+ annexes.  
+
+PAGES J., 1997. Contribution à l’amélioration des systèmes de culture de l’oignon dans le 
+Gandiolais (Sénégal). Etude de l’effet des conditions agro-écolo giques sur l’impact de la 
+maladie des racines roses. Thèse de doctorat, INAPG, Paris. 103 p. + annexes.  
+
+Annexe : Relevés météorologiques de la station de Fanaye (Source : ISRA) 
+
+De novembre à avril 
+1998/99
+01/
+10/
+15/10/9829/10/9812/
+11/
+26/11/9810/
+12/
+24/
+12/
+07/01/9921/
+01/
+04/02/9918/02/9904/03/
+18/
+03/99
+01/04/
+15/04/9929/
+04/
+temp max
+temp min
+hygro moy
+1999/00
+01/10/99
+15/10/99
+29/10/99
+12/11/99
+26/11/99
+10/12/99
+24/12/99
+07/01/00
+21/01/00
+04/02/00
+18/02/00
+03/03/00
+17/03/00
+31/03/00
+14/04/00
+28/04/00
+temp max
+temp min
+hygro moy
+2000/01
+01/
+10/00
+15/10/
+29/
+10/00
+12/11/
+26/
+11/00
+10/12/
+24/
+12/00
+07/01/
+21/01/
+04/
+02/01
+18/02/
+04/
+03/01
+18/03/
+01/
+04/01
+15/04/
+temp max
+temp min
+hygro moy

@@ -22,6 +22,10 @@ venv
 __pycache__
 *.pyc
 
+# Corpus AgriBot (documents lourds, droits d'auteur des organismes sources —
+# seuls le catalogue CSV et le SQL des vidéos sont versionnés, pas les PDF eux-mêmes)
+backend/data/AgriBot_Corpus/**/*.pdf
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -2,9 +2,9 @@ import 'leaflet/dist/leaflet.css';
 import React, { useState, useEffect, createContext, useContext } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import {
-  Menu, X, Home, Map as MapIcon,
-  User as UserIcon, Key, Lightbulb,
-  Sun, Moon, Sprout, Bot, CloudSun
+  Menu, X, Home, Map as MapIcon, MapPin,
+  User as UserIcon, Lightbulb,
+  Sun, Moon, Sprout, Bot
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { supabase } from './supabaseClient';
@@ -18,11 +18,11 @@ import SoilAnalysisPage from './pages/SoilAnalysisPage';
 import SoilAnalysisFlow from './pages/SoilAnalysisFlow';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
-import WeatherPage from './pages/WeatherPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AIChatPage from './pages/AIChatPage';
 import KnowledgePage from './pages/KnowledgePage';
 import InteractiveMapPage from './pages/InteractiveMapPage';
+import MesParcellesPage from './pages/MesParcellesPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SavoirsFormPage from './pages/SavoirsFormPage';
 
@@ -84,31 +84,31 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-// Analyse de sol, AgriBot, Météo et Profil existaient en route (App.tsx routes plus
+// Analyse de sol, AgriBot et Profil existaient en route (App.tsx routes plus
 // bas) mais étaient absents du menu principal — invisibles pour quiconque ne connaît
 // pas l'URL exacte ou ne clique pas sur la bonne carte de la page d'accueil. Ajoutés
 // ici pour que toutes les fonctionnalités principales soient réellement navigables.
 const NAV_LINKS = [
   { name: 'Accueil', path: '/', icon: Home },
+  { name: 'Ma Parcelle', path: '/ma-parcelle', icon: MapPin },
   { name: 'Analyse Sol', path: '/analyse-sol-v2', icon: Sprout },
   { name: 'AgriBot', path: '/chat', icon: Bot },
   { name: 'Savoirs', path: '/savoirs', icon: Lightbulb },
   { name: 'Carte', path: '/carte', icon: MapIcon },
-  { name: 'Météo', path: '/meteo', icon: CloudSun },
 ];
 
 // --- HEADER ---
 const Header: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, logout, openKeySelector, isDemoMode, theme, toggleTheme } = useAuth();
+  const { user, logout, theme, toggleTheme } = useAuth();
   const location = useLocation();
 
   return (
     <header className="sticky top-0 z-[100] bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800 transition-colors duration-300">
-      <div className="max-w-[1800px] mx-auto px-8 h-24 flex items-center justify-between gap-8">
+      <div className="max-w-[1800px] mx-auto px-4 sm:px-8 h-20 lg:h-24 flex items-center justify-between gap-3 sm:gap-8">
         <div className="flex items-center gap-6 shrink-0">
           <Link to="/" className="flex items-center space-x-2 group">
-            <span className="text-4xl font-black text-[#1B4332] dark:text-white leading-none tracking-tighter uppercase">
+            <span className="text-[28px] sm:text-4xl font-black text-[#1B4332] dark:text-white leading-none tracking-tighter uppercase">
               AGRISCAN<span className="text-[#D4A373]">+</span>
             </span>
           </Link>
@@ -120,7 +120,7 @@ const Header: React.FC = () => {
               <Link
                 key={link.path}
                 to={link.path}
-                className={`px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 dark:bg-gray-800 text-[#1B4332] dark:text-white' : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}`}
+                className={`px-5 py-2.5 rounded-full text-[11px] font-black uppercase tracking-widest transition-all ${location.pathname === link.path ? 'bg-gray-100 dark:bg-gray-800 text-[#1B4332] dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'}`}
               >
                 {link.name}
               </Link>
@@ -128,32 +128,23 @@ const Header: React.FC = () => {
           </nav>
         </div>
 
-        <div className="flex items-center space-x-3 shrink-0">
+        <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
           {/* Theme Toggle Button */}
           <button
             onClick={toggleTheme}
             title={theme === 'light' ? "Passer en Mode Sombre" : "Passer en Mode Clair"}
-            className="p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
+            className="p-2.5 sm:p-3 rounded-2xl transition-all border bg-gray-50 hover:bg-gray-100 text-gray-500 border-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
           >
             {theme === 'light' ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5 text-yellow-500" />}
           </button>
 
-          <button
-            onClick={openKeySelector}
-            title={isDemoMode ? "Mode Démo Gratuit" : "Mode Réel Actif"}
-            className={`p-3 rounded-2xl transition-all border relative group ${isDemoMode ? 'bg-orange-50 dark:bg-orange-950/20 text-orange-500 border-orange-100 dark:border-orange-900/30' : 'bg-green-50 dark:bg-green-950/20 text-green-600 border-green-100 dark:border-green-900/30'}`}
-          >
-            <Key className="w-5 h-5" />
-            <div className={`absolute top-2 right-2 w-2 h-2 rounded-full border border-white dark:border-gray-900 ${isDemoMode ? 'bg-orange-400' : 'bg-green-500 animate-pulse'}`} />
-          </button>
-
           <div className="flex items-center gap-3">
-            <Link to="/profile" className="w-11 h-11 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
+            <Link to="/profile" className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center font-black text-sm shadow-md hover:scale-105 transition-all">
               P
             </Link>
           </div>
 
-          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-500 dark:text-gray-400">
+          <button onClick={() => setIsOpen(!isOpen)} className="lg:hidden p-2.5 sm:p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-500 dark:text-gray-400">
             {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
@@ -165,7 +156,7 @@ const Header: React.FC = () => {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="lg:hidden absolute top-24 left-0 w-full bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-2xl p-8 z-[99]"
+            className="lg:hidden absolute top-20 left-0 w-full bg-white dark:bg-gray-950 border-b border-gray-100 dark:border-gray-800 shadow-2xl p-8 z-[99]"
           >
             <div className="grid grid-cols-2 gap-4">
               {NAV_LINKS.map((link) => (
@@ -233,6 +224,7 @@ const App: React.FC = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (session && session.user) {
           setUser(formatUser(session.user));
+          setDemoMode(false);
         }
       } catch (error) {
         console.error("Erreur récupération session:", error);
@@ -246,6 +238,11 @@ const App: React.FC = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && session.user) {
         setUser(formatUser(session.user));
+        // Un vrai compte connecté sort du mode démo : sans ça, isDemoMode restait à true
+        // (seule la clé AI Studio, retirée, le désactivait) et les fonctions réservées aux
+        // comptes réels (historique AgriBot, diagnostics enregistrés, parcelles) ne
+        // s'activaient jamais.
+        setDemoMode(false);
       } else if (event === 'SIGNED_OUT') {
         // Deconnexion reelle -> vider l'utilisateur. Mais Supabase declenche aussi ce
         // listener au montage avec event="INITIAL_SESSION" et session=null des qu'aucun
@@ -255,6 +252,7 @@ const App: React.FC = () => {
         // totalement blanc (if (!user) return null;) sans aucun message. On ne vide
         // donc plus l'utilisateur que sur une vraie deconnexion.
         setUser(null);
+        setDemoMode(true);
       }
       setLoadingSession(false);
     });
@@ -356,9 +354,9 @@ const AnimatedRoutes: React.FC = () => {
         <Route path="/analyse-sol" element={<PageTransition><SoilAnalysisPage /></PageTransition>} />
         <Route path="/analyse-sol-v2" element={<PageTransition><SoilAnalysisFlow /></PageTransition>} />
         <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
-        <Route path="/meteo" element={<PageTransition><WeatherPage /></PageTransition>} />
         <Route path="/chat" element={<PageTransition><AIChatPage /></PageTransition>} />
         <Route path="/carte" element={<PageTransition><InteractiveMapPage /></PageTransition>} />
+        <Route path="/ma-parcelle" element={<PageTransition><MesParcellesPage /></PageTransition>} />
         {/* BLOC C (squelette savoirs endogènes) : pas encore de lien de menu, page
             atteignable directement par URL pour test — à ajouter à la nav quand la
             connexion Supabase sera confirmée stable. */}
@@ -369,13 +367,16 @@ const AnimatedRoutes: React.FC = () => {
             agent) — afficherait un résultat divergent du vrai backend. Fichier
             conservé sur disque, non supprimé ; à rebrancher sur POST /api/itk plus
             tard si une UI dédiée est nécessaire. */}
-        {/* Renommé depuis "/admis" : ce composant (AdminDashboardPage.tsx) est en réalité une
-            page Academy/LMS (copie interne de AcademyPage.tsx, à ne pas confondre avec le
-            fichier orphelin pages/AcademyPage.tsx), pas un vrai tableau de bord admin — et
-            n'a aucun contrôle d'accès par rôle. Il n'était lié depuis aucun menu ; laissé
-            accessible en direct par URL pour l'instant, à trancher (vrai admin ? fusionner
-            avec AcademyPage.tsx ? supprimer ?) plus tard. */}
-        <Route path="/formations" element={user?.role === 'admin' ? <PageTransition><AdminDashboardPage /></PageTransition> : <Navigate to="/" />} />
+        {/* Renommé depuis "/admis" : ce composant (AdminDashboardPage.tsx) est en réalité
+            une page Academy/LMS ("pages/AcademyPage.tsx" mentionné dans un ancien
+            commentaire n'existe pas dans ce dépôt), pas un vrai tableau de bord admin.
+            Restriction role==='admin' retirée (2026-10-02, décision explicite de
+            l'utilisateur) : la page héberge maintenant aussi les tutoriels des tests
+            pédologiques manuels (LAB_STEPS, voir components/LabSteps.tsx), destinés à
+            une lecture libre par n'importe quel utilisateur — le générateur de cours IA
+            et le catalogue vidéo restent sur la même page, désormais accessibles aussi.
+            Toujours aucun lien de menu (accessible par URL directe uniquement). */}
+        <Route path="/formations" element={<PageTransition><AdminDashboardPage /></PageTransition>} />
       </Routes>
     </AnimatePresence>
   );

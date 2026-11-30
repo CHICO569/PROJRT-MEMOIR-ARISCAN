@@ -2,10 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   ThumbsUp, ThumbsDown, Award, Lightbulb,
   PlusCircle, Sparkles, X,
-  Search, Loader2, TestTube,
-  ChevronRight, MousePointer2, BookOpen,
-  Droplets, Target,
-  Fingerprint, FlaskConical, Eye, Circle,
+  Search, Loader2,
+  ChevronRight,
   MapPin, Calendar, ShieldCheck, AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,7 +14,7 @@ import { useAuth } from '../App';
 const MotionDiv = motion.div as any;
 
 // URL du backend FastAPI — même constante que SoilAnalysisFlow.tsx/AIChatPage.tsx.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
 
 // Correspond à SavoirAvecScoreRead côté backend (backend/app/schemas.py) — lecture
 // depuis la vue `savoirs_avec_score` (score = agrégation en temps réel des votes,
@@ -42,81 +40,6 @@ interface SuggestionIA {
   content: string;
 }
 
-const LAB_STEPS = [
-  {
-    id: 'boudin',
-    title: '1. Test du Boudin',
-    icon: MousePointer2,
-    goal: 'TEXTURE - Savoir si le sol est sableux, limoneux ou argileila.',
-    how: 'Prendre un peu de sol humide, le malaxer et tenter de le rouler entre les doigts pour former un fil (boudin).',
-    results: [
-      { label: 'Sableux', desc: 'Impossible de former un boudin, le sol s’effrite immédiatement.' },
-      { label: 'Limoneux', desc: 'Boudin court qui se casse dès qu’on essaie de le courber.' },
-      { label: 'Argileux', desc: 'Boudin long et souple, peut même former un anneau.' }
-    ]
-  },
-  {
-    id: 'boule',
-    title: '2. Test de la Boule',
-    icon: Circle,
-    goal: 'COHÉSION - Tester la tenue et la compacité du sol.',
-    how: 'Humidifier le sol et tenter de former une boule compacte en serrant fort dans la main.',
-    results: [
-      { label: 'Sableux', desc: 'Boule impossible à former, le sable coule entre les doigts.' },
-      { label: 'Limoneux', desc: 'Boule fragile qui s’effondre à la moindre pression.' },
-      { label: 'Argileux', desc: 'Boule solide et ferme qui garde parfaitement sa forme.' }
-    ]
-  },
-  {
-    id: 'trace',
-    title: '3. Trace des Doigts',
-    icon: Fingerprint,
-    goal: 'PLASTICITÉ - Évaluer la teneur en argile fine.',
-    how: 'Presser un échantillon de sol humide entre le pouce et l’index avec force.',
-    results: [
-      { label: 'Sableux', desc: 'Pas de trace visible, le sol est granuleux et ne marque pas.' },
-      { label: 'Limoneux', desc: 'Trace légère et mate, surface un peu rugueuse.' },
-      { label: 'Argileux', desc: 'Trace nette, lisse et brillante (preuve de forte plasticité).' }
-    ]
-  },
-  {
-    id: 'bouteille',
-    title: '4. La Bouteille',
-    icon: FlaskConical,
-    goal: 'DÉCANTATION - Estimer les proportions Sable / Limon / Argile.',
-    how: 'Mettre du sol dans une bouteille transparente, ajouter de l’eau, secouer fort et laisser reposer 24h.',
-    results: [
-      { label: 'Bas (Sable)', desc: 'Le sable se dépose au fond en quelques secondes.' },
-      { label: 'Milieu (Limon)', desc: 'Le limon forme une couche intermédiaire après quelques heures.' },
-      { label: 'Haut (Argile)', desc: 'L’argile reste en haut et l’eau reste trouble longtemps.' }
-    ]
-  },
-  {
-    id: 'infiltration',
-    title: '5. Infiltration',
-    icon: Droplets,
-    goal: 'PERMÉABILITÉ - Vérifier la capacité d’absorption de l’eau.',
-    how: 'Verser un verre d’eau sur le sol sec et observer la vitesse à laquelle elle disparaît.',
-    results: [
-      { label: 'Rapide', desc: 'Sol sableux : l’eau s’infiltre presque instantanément.' },
-      { label: 'Moyenne', desc: 'Sol limoneux : infiltration régulière et équilibrée.' },
-      { label: 'Lente', desc: 'Sol argileux ou compacté : l’eau stagne en surface.' }
-    ]
-  },
-  {
-    id: 'couleur',
-    title: '6. Couleur du Sol',
-    icon: Eye,
-    goal: 'FERTILITÉ - Indicateur direct de la matière organique.',
-    how: 'Observer la couleur du sol à la lumière naturelle du jour.',
-    results: [
-      { label: 'Noir / Foncé', desc: 'Riche en humus et matière organique (très fertile).' },
-      { label: 'Clair / Gris', desc: 'Sol pauvre en nutriments ou mal drainé.' },
-      { label: 'Rouge / Ocre', desc: 'Sol riche en fer (souvent sol "Dior" au Sénégal).' }
-    ]
-  }
-];
-
 const THEMES = ["Tous", "Maraîchage", "Arboriculture", "Sols", "Insectes", "Pluie", "Semences", "Bio-pesticides"];
 
 const KnowledgePage: React.FC = () => {
@@ -130,7 +53,6 @@ const KnowledgePage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('Tous');
   const [isAiGenerating, setIsAiGenerating] = useState(false);
-  const [activeLabStep, setActiveLabStep] = useState(LAB_STEPS[0]);
   // Vote en cours d'envoi, par savoir — évite le double-clic pendant l'appel réseau.
   const [voteEnCours, setVoteEnCours] = useState<string | null>(null);
 
@@ -373,81 +295,6 @@ const KnowledgePage: React.FC = () => {
           </button>
         </aside>
       </div>
-
-      {/* SECTION LABORATOIRE DE POCHE */}
-      <section className="pb-32">
-        <div className="bg-white rounded-[80px] border border-gray-100 shadow-5xl p-8 md:p-20 relative overflow-hidden">
-          <div className="max-w-4xl relative z-10 mb-20">
-            <div className="flex items-center gap-4 bg-[#F8F6F2] px-6 py-3 rounded-full w-fit mb-8 shadow-sm">
-               <TestTube className="w-6 h-6 text-[#7B4B2A]" />
-               <span className="text-[10px] font-black uppercase tracking-widest text-[#7B4B2A]">Expertise Terrain (Sans Capteur)</span>
-            </div>
-            <h2 className="text-5xl md:text-8xl font-black uppercase tracking-tighter leading-[0.85] mb-8 text-gray-950">
-              Laboratoire <br /> <span className="text-[#D4A373]">de Poche.</span>
-            </h2>
-            <p className="text-xl font-medium text-gray-500 leading-relaxed max-w-2xl">
-              Analysez la santé et la texture de votre sol manuellement grâce à ces 6 tests d'expertise pédologique simplifiés.
-            </p>
-            <button
-              onClick={() => navigate('/analyse-sol-v2')}
-              className="mt-8 inline-flex items-center gap-2 bg-[#1B4332] text-white px-8 py-4 rounded-full font-black text-[10px] uppercase tracking-widest shadow-lg hover:bg-[#2D6A4F] transition-all"
-            >
-              <BookOpen className="w-4 h-4" /> Utiliser ces tests dans une vraie analyse
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-20 relative z-10">
-            {LAB_STEPS.map((step) => (
-              <button
-                key={step.id} onClick={() => setActiveLabStep(step)}
-                className={`p-6 md:p-8 rounded-[40px] font-black uppercase text-[9px] tracking-widest transition-all flex flex-col items-center gap-6 border-2 ${activeLabStep.id === step.id ? 'bg-[#1B4332] border-[#1B4332] text-white shadow-2xl' : 'bg-white border-gray-50 text-gray-400 hover:border-gray-200'}`}
-              >
-                <div className={`p-4 rounded-2xl ${activeLabStep.id === step.id ? 'bg-white/10' : 'bg-gray-50'}`}>
-                  <step.icon className={`w-8 h-8 ${activeLabStep.id === step.id ? 'text-[#D4A373]' : 'text-gray-300'}`} />
-                </div>
-                <span className="text-center font-black text-[10px]">{step.title}</span>
-              </button>
-            ))}
-          </div>
-
-          <AnimatePresence mode="wait">
-            <MotionDiv
-              key={activeLabStep.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-              className="grid grid-cols-1 lg:grid-cols-2 gap-16 relative z-10"
-            >
-              <div className="space-y-12">
-                 <div className="p-12 bg-gray-50 rounded-[55px] border border-gray-100">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-8 flex items-center gap-4">
-                       <Target className="w-5 h-5 text-[#D4A373]" /> Objectif du Test
-                    </h4>
-                    <p className="text-3xl font-black uppercase tracking-tighter text-gray-900 leading-tight">{activeLabStep.goal}</p>
-                 </div>
-
-                 <div className="space-y-8">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-gray-400">Méthode à Suivre</h4>
-                    <p className="text-2xl font-bold text-gray-600 leading-relaxed italic border-l-[12px] border-[#D4A373] pl-10">
-                       "{activeLabStep.how}"
-                    </p>
-                 </div>
-              </div>
-
-              <div className="bg-[#081c15] p-12 md:p-16 rounded-[70px] text-white shadow-4xl space-y-16">
-                 <h4 className="text-[10px] font-black uppercase tracking-widest text-[#D4A373] flex items-center gap-4">
-                    <Sparkles className="w-6 h-6" /> Résultats & Diagnostics
-                 </h4>
-                 <div className="space-y-12">
-                    {activeLabStep.results.map((res, i) => (
-                      <div key={i} className="group">
-                         <h5 className="text-3xl font-black uppercase tracking-tighter mb-3 text-white group-hover:text-[#D4A373] transition-colors">{res.label}</h5>
-                         <p className="text-[11px] font-bold text-white/40 uppercase tracking-widest leading-relaxed">{res.desc}</p>
-                      </div>
-                    ))}
-                 </div>
-              </div>
-            </MotionDiv>
-          </AnimatePresence>
-        </div>
-      </section>
 
       {/* MODAL FICHE SAVOIR (reel) */}
       <AnimatePresence>

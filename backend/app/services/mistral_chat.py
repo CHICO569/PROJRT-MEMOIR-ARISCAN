@@ -12,48 +12,70 @@ génération de chat."""
 import httpx
 
 from app.config import settings
+from app.services.http_client import obtenir_client_http
 
 MISTRAL_CHAT_URL = "https://api.mistral.ai/v1/chat/completions"
-# mistral-small-latest : x-ratelimit-limit-req-minute: 0 sur ce compte depuis le
-# 2026-09-20 (quota/plan épuisé pour ce modèle précis — vérifié via curl direct sur
-# l'API Mistral, pas un bug de ce proxy ; mistral-embed reste à 60 req/min, donc ce
-# n'est pas la clé qui est morte). ministral-8b-latest reste autorisé (200, testé) et
-# donne des réponses de qualité correcte sur des questions agronomiques — basculé ici
-# en attendant que l'utilisateur vérifie le quota sur console.mistral.ai.
 MISTRAL_CHAT_MODEL = "ministral-8b-latest"
+GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_CHAT_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
 
 class ChatIndisponibleError(RuntimeError):
-    """MISTRAL_API_KEY absent — même distinction que EmbeddingIndisponibleError."""
+    """Aucune clé LLM (GROQ_API_KEY / MISTRAL_API_KEY) configurée."""
 
 
 class ChatError(Exception):
-    """Erreur réseau/HTTP lors de l'appel à l'API Mistral Chat Completions."""
+    """Erreur réseau/HTTP lors de l'appel à l'API Chat Completions."""
 
 
 async def generer_reponse_chat(
     messages: list[dict], *, json_object: bool = False, timeout: float = 30.0
 ) -> str:
-    if not settings.mistral_api_key:
-        raise ChatIndisponibleError("MISTRAL_API_KEY n'est pas configuré (.env).")
+    if settings.groq_api_key:
+        url = GROQ_CHAT_URL
+        api_key = settings.groq_api_key
+        modeles = GROQ_CHAT_MODELS
+        fournisseur = "Groq"
+    elif settings.mistral_api_key:
+        url = MISTRAL_CHAT_URL
+        api_key = settings.mistral_api_key
+        modeles = [MISTRAL_CHAT_MODEL]
+        fournisseur = "Mistral"
+    else:
+        raise ChatIndisponibleError("Ni GROQ_API_KEY ni MISTRAL_API_KEY n'est configuré (.env).")
 
-    payload: dict = {"model": MISTRAL_CHAT_MODEL, "messages": messages}
-    if json_object:
-        payload["response_format"] = {"type": "json_object"}
-
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(
-                MISTRAL_CHAT_URL,
-                headers={"Authorization": f"Bearer {settings.mistral_api_key}"},
+    derniere_erreur: Exception | None = None
+    for model in modeles:
+        payload: dict = {
+            "model": model,
+            "messages": messages,
+            "frequency_penalty": 0.7,
+            "temperature": 0.4,
+            "max_tokens": 600,
+        }
+        if fournisseur == "Groq" and model.startswith("openai/gpt-oss"):
+            payload["reasoning_effort"] = "low"
+        if json_object:
+            payload["response_format"] = {"type": "json_object"}
+        try:
+            response = await obtenir_client_http().post(
+                url,
+                headers={"Authorization": f"Bearer {api_key}"},
                 json=payload,
+                timeout=timeout,
             )
+            if response.status_code in (413, 429) and model != modeles[-1]:
+                continue
             response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise ChatError(f"Échec de l'appel à l'API Mistral Chat Completions : {exc}") from exc
+            data = response.json()
+            contenu = (data["choices"][0]["message"].get("content") or "").strip()
+            if not contenu and model != modeles[-1]:
+                continue
+            return contenu
+        except (httpx.HTTPError, KeyError, IndexError) as exc:
+            derniere_erreur = exc
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (413, 429) and model != modeles[-1]:
+                continue
+            break
 
-    data = response.json()
-    try:
-        return data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError) as exc:
-        raise ChatError(f"Réponse Mistral Chat inattendue : {data}") from exc
+    raise ChatError(f"Échec de l'appel à l'API {fournisseur} Chat Completions : {derniere_erreur}") from derniere_erreur

@@ -4,6 +4,7 @@ réel — enregistre le résultat comme information INITIALE (parcelle + zone + 
 La fusion complétera ensuite ce même diagnostic (POST /api/diagnostic/fusion avec
 `diagnostic_id`) au lieu d'en créer un second."""
 
+import asyncio
 import uuid
 from datetime import date
 
@@ -11,6 +12,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import OperationalError
 
+from app.agents.isdasoil_agent import IsdaSoilError, query_isdasoil
 from app.agents.soilgrids_agent import SoilGridsError, query_soilgrids
 from app.database import DatabaseIndisponibleError, obtenir_session
 from app.models import Diagnostic, Parcelle, ZoneHomogene
@@ -23,7 +25,7 @@ SURFACE_PAR_DEFAUT_M2 = 500
 class InitialiserAnalyseRequest(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    # None = pas de compte réel (mode test) : SoilGrids est interrogé mais rien n'est stocké.
+    # None = pas de compte réel (mode test) : les sources sont interrogées mais rien n'est stocké.
     user_id: uuid.UUID | None = None
     surface_m2: float | None = Field(default=None, gt=0)
 
@@ -31,13 +33,30 @@ class InitialiserAnalyseRequest(BaseModel):
 @router.post("/initialiser")
 async def initialiser_analyse(payload: InitialiserAnalyseRequest) -> dict:
     erreurs: dict[str, str] = {}
-    try:
-        soilgrids = await query_soilgrids(payload.lat, payload.lon)
-    except SoilGridsError as exc:
+
+    isda_raw, sg_raw = await asyncio.gather(
+        query_isdasoil(payload.lat, payload.lon),
+        query_soilgrids(payload.lat, payload.lon),
+        return_exceptions=True,
+    )
+
+    if isinstance(isda_raw, (IsdaSoilError, Exception)):
+        isdasoil = None
+        erreurs["isdasoil"] = str(isda_raw)
+    else:
+        isdasoil = isda_raw
+
+    if isinstance(sg_raw, (SoilGridsError, Exception)):
         soilgrids = None
-        erreurs["soilgrids"] = str(exc) or "SoilGrids ne répond pas pour le moment."
+        erreurs["soilgrids"] = str(sg_raw)
+    else:
+        soilgrids = sg_raw
+
+    # Source de référence principale = iSDAsoil (30m), avec repli sur SoilGrids si indisponible
+    source_sol_principale = isdasoil or soilgrids
 
     resultat: dict = {
+        "isdasoil": isdasoil,
         "soilgrids": soilgrids,
         "erreurs": erreurs,
         "enregistre": False,
@@ -67,17 +86,21 @@ async def initialiser_analyse(payload: InitialiserAnalyseRequest) -> dict:
             await db.flush()
 
             diagnostic_id = None
-            if soilgrids is not None:
-                texture = soilgrids.get("texture", {})
+            if source_sol_principale is not None:
+                texture = source_sol_principale.get("texture", {})
                 diagnostic = Diagnostic(
                     zone_id=zone.id,
                     texture_argile=texture.get("argile_pct"),
                     texture_sable=texture.get("sable_pct"),
                     texture_limon=texture.get("limon_pct"),
-                    ph=soilgrids.get("ph"),
+                    ph=source_sol_principale.get("ph"),
                     npk_indicatif_non_valide=True,
-                    sources_json={"etape": "initial", "soilgrids": soilgrids},
-                    niveau_confiance=soilgrids.get("niveau_confiance"),
+                    sources_json={
+                        "etape": "initial",
+                        "isdasoil": isdasoil,
+                        "soilgrids": soilgrids,
+                    },
+                    niveau_confiance=source_sol_principale.get("niveau_confiance"),
                 )
                 db.add(diagnostic)
                 await db.flush()
@@ -88,7 +111,5 @@ async def initialiser_analyse(payload: InitialiserAnalyseRequest) -> dict:
             diagnostic_id=str(diagnostic_id) if diagnostic_id else None,
         )
     except (DatabaseIndisponibleError, OperationalError, OSError) as exc:
-        # La base est injoignable : on garde le résultat SoilGrids pour l'utilisateur plutôt
-        # que d'échouer (le diagnostic reste possible sans enregistrement).
         erreurs["base"] = f"Enregistrement impossible pour le moment ({exc.__class__.__name__})."
     return resultat

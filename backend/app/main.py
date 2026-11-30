@@ -21,9 +21,9 @@ async def lifespan(_: FastAPI):
     # sont payées ici plutôt que par la première question d'un utilisateur. Best-effort :
     # un échec est loggué mais n'empêche pas le démarrage.
     try:
-        await generer_embedding("chauffe", task_type="RETRIEVAL_QUERY")
+        await asyncio.wait_for(generer_embedding("chauffe", task_type="RETRIEVAL_QUERY"), timeout=5.0)
         async with obtenir_session() as db:
-            await db.execute(text("select 1"))
+            await asyncio.wait_for(db.execute(text("select 1")), timeout=3.0)
     except Exception as exc:  # noqa: BLE001
         logger.error("Chauffe au démarrage échouée (embedding ou base indisponible) : %s %s", type(exc).__name__, exc)
     yield

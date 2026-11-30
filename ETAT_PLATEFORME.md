@@ -1,10 +1,10 @@
 # ÉTAT DE LA PLATEFORME AgriScan+ — version actuelle
 
 > Document de référence pour un assistant IA qui n'a **pas accès au code**.
-> Établi le **2026-10-10** sur la branche `agribot-v2` par lecture directe du code, des migrations, des tests et de la base.
+> Établi le **2026-10-10**, **mis à jour le 2026-10-11** après les commits `2d9ac2a` (BioCLIP, initialisation SoilGrids), `0ad9816` (végétation dans la fusion) et `cd88624` (nouvel arbitrage), sur la branche `agribot-v2`, par lecture directe du code, des migrations, des tests et de la base.
+> L'arbre de travail est propre : tout ce qui est décrit ici est commité.
 > Conventions :
 > - `(fichier :: fonction)` = endroit où le fait est vérifiable.
-> - **[NON COMMITÉ]** = présent sur le disque mais pas encore enregistré dans git (modifié ou nouveau fichier).
 > - **[À CONFIRMER]** = fait non vérifiable dans le code ; hypothèse indiquée.
 > - Aucune valeur de clé ou de secret n'est écrite ici, seulement les noms de variables.
 
@@ -25,16 +25,17 @@
 
 | Fonction | État | Détail |
 |---|---|---|
-| Diagnostic « petite surface » (SoilGrids + test pédologique + capteur → fusion → ITK) | ✅ Réel | Appels réels au backend (`pages/SoilAnalysisFlow.tsx :: lancerDiagnostic`) |
-| Initialisation SoilGrids dès l'ouverture de l'analyse | ✅ Réel **[NON COMMITÉ]** | `backend/app/routers/analyse.py :: initialiser_analyse` |
-| Génération de l'ITK (5 agents) + traçabilité | ✅ Réel | `backend/app/routers/itk.py :: post_itk` |
-| Classification IA des photos de végétation (BioCLIP) | ✅ Réel **[NON COMMITÉ]** | `POST /api/ia/espece` (`backend/app/routers/ia.py`) |
-| Envoi des espèces IA à la fusion | ❌ Non branché côté front | Le backend accepte `especes_observees`, le front ne l'envoie jamais (voir §4.6) |
-| Photos du parcours « petite surface » | ⚠️ Simulé | Le bouton marque seulement « Prise ✅ », aucune image n'est capturée ni envoyée |
-| Parcours « grande surface » (vol drone, grille de 37 zones, carte de fertilité) | ⚠️ Simulé | Écran marqué « Écran de démonstration » dans l'UI ; seule la classification des photos est réelle |
+| Diagnostic « petite surface » (photos de végétation facultatives → capteur → test pédologique facultatif → fusion → ITK) | ✅ Réel | `pages/SoilAnalysisFlow.tsx :: lancerDiagnostic` |
+| Diagnostic « grande surface » (4 coins GPS → photos → capteur → test pédologique → fusion → ITK) | ✅ Réel, **une seule zone** | Mêmes appels que la petite surface ; la surface est calculée à partir des 4 coins relevés par le GPS du téléphone |
+| Initialisation SoilGrids dès l'ouverture de l'analyse | ✅ Réel | `backend/app/routers/analyse.py :: initialiser_analyse` ; la fusion complète ensuite le même diagnostic |
+| Génération de l'ITK (5 agents) + traçabilité | ✅ Réel | `backend/app/routers/itk.py :: post_itk` ; la traçabilité inclut maintenant la règle d'arbitrage du diagnostic |
+| Classification IA des photos de végétation (BioCLIP) | ✅ Réel | `POST /api/ia/espece` (`backend/app/routers/ia.py`) |
+| Confirmation de l'espèce par l'utilisateur puis envoi à la fusion | ✅ Branché | Composant `ConfirmationEspeces` ; champ `especes_observees` de `POST /api/diagnostic/fusion` |
+| Arbitrage de la fusion | ✅ Deux hiérarchies (texture / pH), trois niveaux de désaccord | `backend/app/agents/fusion_agent.py` (voir §4.4) |
 | Zonage drone (DBSCAN → zones homogènes) | 🟡 Backend seul | Route existante (`backend/app/routers/drone.py`), jamais appelée par le front |
-| Capteur 8-en-1 | 🟡 Saisie manuelle | L'utilisateur tape les valeurs ; aucune liaison matérielle (Bluetooth/série) codée |
-| AgriBot (RAG + garde-fous + historique) | ✅ Réel | `backend/app/routers/agribot.py :: post_repondre` |
+| Écrans simulés de la grande surface (scan « 37 zones », grille de fertilité) | ⚠️ Toujours dans le code mais **hors du parcours** | Un commentaire du front les dit conservés « jusqu'à leur suppression (étape 6) » |
+| Capteur 8-en-1 | 🟡 Saisie manuelle | Aucune liaison matérielle ; **les champs sont préremplis de valeurs fictives** (pH 6,2, humidité 45, N 40, P 20, K 30, conductivité 0,8) envoyées comme mesures si l'utilisateur ne les modifie pas |
+| AgriBot (RAG + garde-fous + historique + cartes de variétés) | ✅ Réel | `backend/app/routers/agribot.py :: post_repondre` |
 | Carte des parcelles | ✅ Réel (points, pas de polygones) | `pages/InteractiveMapPage.tsx` + `GET /api/historique/carte` |
 | Savoirs endogènes (saisie, lecture, votes) | ✅ Réel, mais table vide | 0 ligne en base au 2026-10-10 |
 | Mode hors-ligne | 🟡 Partiel | Cache PWA de l'application seulement ; pas de synchronisation des données (voir §9.4) |
@@ -58,10 +59,10 @@ Versions = versions **installées** (venv backend, `node_modules`), sauf mention
 | SQLAlchemy (async) | 2.0.53 | ORM, requêtes asynchrones | `backend/app/models.py`, `backend/app/database.py` |
 | asyncpg | 0.31.0 | Pilote Postgres asynchrone | `backend/app/database.py :: _get_engine` |
 | pgvector (Python) | 0.5.0 | Type `Vector(1024)` + distance cosinus | `backend/app/models.py`, `backend/app/services/rag.py` |
-| httpx | non figé [À CONFIRMER version] | Appels HTTP vers SoilGrids, Open-Meteo, Mistral | `agents/soilgrids_agent.py`, `agents/irrigation_agent.py`, `services/http_client.py` |
-| scikit-learn | 1.9.1 | DBSCAN (zonage drone) + régression logistique (tête BioCLIP) | `agents/drone_ia_agent.py`, `modeles_ia/bioclip/bioclip_classifier.joblib` |
-| numpy | non figé | Calcul matriciel | `agents/drone_ia_agent.py` |
-| supabase (Python) | non figé | Upload des médias dans Supabase Storage | `services/storage_service.py` |
+| httpx | 0.28.1 (non figé dans requirements) | Appels HTTP vers SoilGrids, Open-Meteo, Mistral | `agents/soilgrids_agent.py`, `agents/irrigation_agent.py`, `services/http_client.py` |
+| scikit-learn | 1.8.0 (figé dans requirements : version d'entraînement de la tête BioCLIP) | DBSCAN (zonage drone) + régression logistique (tête BioCLIP) | `agents/drone_ia_agent.py`, `modeles_ia/bioclip/bioclip_classifier.joblib` |
+| numpy | 2.4.6 (non figé) | Calcul matriciel | `agents/drone_ia_agent.py` |
+| supabase (Python) | 2.31.0 (non figé) | Upload des médias dans Supabase Storage | `services/storage_service.py` |
 | python-multipart | non figé | Upload de fichiers (photos, médias) | `routers/ia.py`, `routers/drone.py`, `routers/savoirs.py` |
 
 ### IA et LLM
@@ -69,10 +70,10 @@ Versions = versions **installées** (venv backend, `node_modules`), sauf mention
 | Outil | Version | Rôle | Fichier(s) |
 |---|---|---|---|
 | BioCLIP (`hf-hub:imageomics/bioclip`, ViT-B/16) | téléchargé depuis Hugging Face au 1er appel | Extraire les caractéristiques d'une photo de végétation | `services/drone_inference_service.py :: _charger_bioclip` |
-| open_clip_torch | 3.3.0 **[NON COMMITÉ]** dans requirements | Charger BioCLIP | idem |
+| open_clip_torch | 3.3.0 | Charger BioCLIP | idem |
 | torch (CPU) | 2.14.1 | Inférence BioCLIP | idem |
-| joblib | non figé **[NON COMMITÉ]** | Charger la tête de classification | idem |
-| transformers + pillow | non figé | Repli : modèle Hugging Face générique si `HF_MODEL_ID` est défini et que BioCLIP est absent | `services/drone_inference_service.py :: _charger_modele` |
+| joblib | 1.6.0 (non figé) | Charger la tête de classification | idem |
+| transformers + pillow | pillow 12.3.0 ; transformers non figé | Repli : modèle Hugging Face générique si `HF_MODEL_ID` est défini et que BioCLIP est absent | `services/drone_inference_service.py :: _charger_modele` |
 | Mistral `ministral-8b-latest` | API REST | Génération des réponses d'AgriBot | `services/mistral_chat.py :: MISTRAL_CHAT_MODEL` |
 | Mistral `mistral-embed` | API REST, vecteurs de 1024 dimensions | Embeddings RAG (questions, documents, savoirs) | `services/embeddings.py :: MISTRAL_EMBED_MODEL` |
 
@@ -115,7 +116,7 @@ Versions = versions **installées** (venv backend, `node_modules`), sauf mention
 | Docker / Docker Compose | images `python:3.11-slim`, `node:20-alpine`, `nginx:alpine` | 2 conteneurs : backend (8000) et frontend (3001→80) | `backend/Dockerfile`, `Dockerfile`, `docker-compose.yml` |
 | Nginx | `nginx:alpine` | Sert le build statique du front | `nginx.conf` |
 | ngrok | (outil externe) | Tests sur téléphone en 4G ; regex CORS dédiée | `backend/app/config.py :: cors_origin_regex`, `vite.config.ts :: allowedHosts` |
-| pytest + pytest-asyncio | non figé | 23 tests backend | `backend/tests/`, `backend/pytest.ini` |
+| pytest 9.1.1 + pytest-asyncio 1.4.0 | 50 tests backend | `backend/tests/`, `backend/pytest.ini` |
 
 ---
 
@@ -123,24 +124,24 @@ Versions = versions **installées** (venv backend, `node_modules`), sauf mention
 
 ```
 C:\agriscan+
-├── App.tsx                     # Routes, en-tête/menu, contexte Auth (useAuth, mode démo), thème clair/sombre [NON COMMITÉ]
+├── App.tsx                     # Routes, en-tête/menu, contexte Auth (useAuth, mode démo), thème clair/sombre
 ├── index.tsx / index.html      # Point d'entrée React
 ├── index.css                   # Styles globaux
 ├── supabaseClient.ts           # Client Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)
-├── vite.config.ts              # Port 3001, proxy /api, PWA Workbox, découpage des bundles [NON COMMITÉ]
+├── vite.config.ts              # Port 3001, proxy /api, PWA Workbox, découpage des bundles
 ├── constants.tsx, types.ts     # Données statiques (marketplace, cultures front) et types
 ├── fflineSync.ts               # File d'attente hors-ligne (localStorage) — importé nulle part (code mort)
 ├── Dockerfile, nginx.conf      # Image du front (build Vite puis Nginx)
 ├── docker-compose.yml          # Orchestration backend + frontend
-├── README.md                   # Obsolète (voir §15) [NON COMMITÉ]
+├── README.md                   # Obsolète (voir §15)
 ├── components/
 │   ├── LabSteps.tsx            # Tutoriels des 7 tests pédologiques manuels (fiche, explorateur, modale)
 │   ├── BackButton.tsx          # Bouton retour
 │   └── GeoScanner.tsx          # Tracé GPS d'un polygone — importé nulle part
 ├── pages/
-│   ├── HomePage.tsx            # Accueil, carte « dernier diagnostic » [NON COMMITÉ]
-│   ├── SoilAnalysisFlow.tsx    # Parcours d'analyse complet (petite + grande surface) — PAGE CENTRALE [NON COMMITÉ]
-│   ├── AIChatPage.tsx          # AgriBot (chat, historique, voix FR) [NON COMMITÉ]
+│   ├── HomePage.tsx            # Accueil, carte « dernier diagnostic »
+│   ├── SoilAnalysisFlow.tsx    # Parcours d'analyse complet (petite + grande surface) — PAGE CENTRALE
+│   ├── AIChatPage.tsx          # AgriBot (chat, historique, voix FR)
 │   ├── InteractiveMapPage.tsx  # Carte Leaflet des parcelles réelles
 │   ├── KnowledgePage.tsx       # Savoirs locaux (liste, filtres, votes)
 │   ├── SavoirsFormPage.tsx     # Formulaire d'ajout d'un savoir endogène
@@ -153,32 +154,32 @@ C:\agriscan+
 │   └── AuthContext.tsx         # Ancien contexte d'auth localStorage — importé nulle part
 ├── public/
 │   ├── icon-192.png, icon-512.png   # Icônes PWA
-│   ├── images/*.webp           # Illustrations accueil petite/grande surface [NON COMMITÉ]
+│   ├── images/*.webp           # Illustrations accueil petite/grande surface
 │   └── my_model/               # Modèle Teachable Machine (5 classes de sol) pour /analyse-sol
 ├── utils/                      # deviceFingerprint.ts (inscription), geoUtils.ts (GeoScanner)
 ├── supabase/
 │   ├── schema.sql              # Tables de base + RLS + vue savoirs_avec_score
 │   └── migrations/002…013      # RAG, zonage drone, traçabilité, médias, AgriBot, index HNSW
 └── backend/
-    ├── Dockerfile, requirements.txt [NON COMMITÉ], pytest.ini, .env.example
+    ├── Dockerfile, requirements.txt, pytest.ini, .env.example
     ├── app/
-    │   ├── main.py             # Création de l'app, CORS, gestion d'erreurs BD, chauffe au démarrage [NON COMMITÉ]
+    │   ├── main.py             # Création de l'app, CORS, gestion d'erreurs BD, chauffe au démarrage
     │   ├── config.py           # Variables d'environnement (Settings)
     │   ├── database.py         # Moteur SQLAlchemy créé à la demande, sessions
     │   ├── models.py           # 12 modèles ORM (tables + vue)
-    │   ├── schemas.py          # Schémas Pydantic des requêtes [NON COMMITÉ]
+    │   ├── schemas.py          # Schémas Pydantic des requêtes
     │   ├── agents/             # LE SMA (fonctions Python pures, sauf SoilGrids/Irrigation qui appellent le réseau)
     │   │   ├── soilgrids_agent.py, pedologique_agent.py, capteur_agent.py
-    │   │   ├── drone_ia_agent.py [NON COMMITÉ], fusion_agent.py [NON COMMITÉ]
+    │   │   ├── drone_ia_agent.py, fusion_agent.py
     │   │   ├── culture_agent.py, fertilisation_agent.py, irrigation_agent.py, semis_agent.py, validation_agent.py
     │   │   └── cultures_reference.py   # Référentiel des 5 cultures (Kc, densité, PMG, besoins NPK…)
-    │   ├── routers/            # Orchestration HTTP : analyse.py [NOUVEAU, NON COMMITÉ], diagnostic.py, itk.py,
-    │   │                       # ia.py [NOUVEAU, NON COMMITÉ], drone.py, parcelles.py, historique.py, savoirs.py, agribot.py
+    │   ├── routers/            # Orchestration HTTP : analyse.py [NOUVEAU], diagnostic.py, itk.py,
+    │   │                       # ia.py [NOUVEAU], drone.py, parcelles.py, historique.py, savoirs.py, agribot.py
     │   └── services/           # RAG, embeddings, chat Mistral, garde-fous AgriBot, vidéos, stockage, inférence IA
-    ├── modeles_ia/bioclip/     # Tête de classification + métriques [NON COMMITÉ — dossier entier]
+    ├── modeles_ia/bioclip/     # Tête de classification + métriques 
     ├── data/                   # Corpus AgriBot (PDF ignorés par git, CSV/SQL/TXT versionnés), fiches maladies tomate
     ├── scripts/                # Ingestion RAG, calibration du seuil, évaluation AgriBot (outils ponctuels)
-    └── tests/                  # 4 fichiers de tests pytest (dont test_bioclip_integration.py [NON COMMITÉ])
+    └── tests/                  # 5 fichiers de tests pytest (dont test_bioclip_integration.py)
 ```
 
 ---
@@ -238,10 +239,10 @@ Valeurs de confiance utilisées partout : `"faible"`, `"moyen"`, `"eleve"`.
 | SoilGrids | `agents/soilgrids_agent.py :: query_soilgrids` (async) | `lat`, `lon` | `{source:"soilgrids", lat, lon, profondeur_texture:"0-5cm", profondeur_fertilite, texture:{argile_pct, sable_pct, limon_pct}, ph, carbone_organique_g_kg, azote_total_g_kg, cec_cmol_kg, proprietes_manquantes:[…], niveau_confiance}` | Texture sur 0-5 cm ; fertilité = moyenne pondérée 0-5/5-15/15-30 cm (poids 5/10/15) ; facteur de conversion lu dans la réponse de l'API (`d_factor`). Confiance : 0 propriété manquante sur 7 → eleve ; ≤ 2 → moyen ; sinon faible. Lève `SoilGridsError` en cas d'échec réseau. | `routers/diagnostic.py :: post_diagnostic_fusion`, `routers/analyse.py :: initialiser_analyse`, `GET /api/diagnostic/soilgrids` |
 | Pédologique | `agents/pedologique_agent.py :: evaluer_test_pedologique` | `texture_manuelle` ∈ {sableux, limoneux, argileux, sablo-argileux} (obligatoire) ; optionnels : `sedimentation_pct`, `infiltration_mm_h`, `ressuyage` ∈ {rapide, moyen, lent}, `couleur_sol` | `{source:"pedologique", texture:{classe, argile_pct_estime}, infiltration_mm_h, ressuyage, couleur_sol, proprietes_manquantes, niveau_confiance}` | Confiance selon le nombre de tests complémentaires faits (4 au total) : 0 manquant → eleve ; ≤ 2 manquants → moyen ; sinon faible. Valeur hors catégorie → `PedologiqueError` (HTTP 422). | `post_diagnostic_fusion` (seulement si `test_pedologique` est fourni) |
 | Capteur 8-en-1 | `agents/capteur_agent.py :: evaluer_mesures_capteur` | 8 mesures optionnelles : ph, humidite_pct, temperature_c, azote/phosphore/potassium_mg_kg, conductivite_electrique_ms_cm, luminosite_lux | `{source:"capteur", mesures:{ph, humidite_pct, temperature_c, conductivite…, luminosite…}, npk_indicatif:{azote_mg_kg:{valeur, indicatif_non_valide:true}, …}, anomalies:[{champ, valeur_recue, plage_attendue}], proprietes_manquantes, niveau_confiance}` | Plages plausibles (`PLAGES_PLAUSIBLES`, ex. pH 3-10, NPK 0-1000 mg/kg) : une valeur hors plage est écartée et signalée, jamais d'erreur. **N-P-K toujours marqués `indicatif_non_valide: true`** et sortis des mesures « fiables ». Confiance : 0 problème → eleve ; ≤ 2 → moyen ; sinon faible. | `post_diagnostic_fusion`, `POST /api/diagnostic/capteur` |
-| Drone/IA — photo unique | `agents/drone_ia_agent.py :: classifier_image_unique` [NON COMMITÉ] | octets d'une image (ou `None`) | `{source:"drone_ia", statut:"ok"|"modele_non_disponible", espece_identifiee, score_classification, alternatives:[top-3], texture:{classe}, niveau_confiance}` | Score ≥ 0,85 → eleve ; ≥ 0,65 → moyen ; sinon faible (et alors **aucune texture**). Texture déduite via `TABLE_ESPECE_TEXTURE`. Sans modèle ou en cas d'erreur → `modele_non_disponible`, jamais d'espèce inventée. | `POST /api/ia/espece` ; `post_diagnostic_fusion` avec `simuler_drone_ia=true` (renvoie toujours `modele_non_disponible`, aucune image n'étant transmise) |
-| Drone/IA — plusieurs photos | `agents/drone_ia_agent.py :: agreger_especes_observees` [NON COMMITÉ] | liste `[{espece, confiance}]` | même format que ci-dessus + `nb_photos`, ou `None` si aucune photo sûre | Ignore les photos de confiance « faible » ; espèce dominante = plus grande **somme** des confiances ; score = moyenne des confiances de cette espèce. | `post_diagnostic_fusion` si `especes_observees` est fourni |
+| Drone/IA — photo unique | `agents/drone_ia_agent.py :: classifier_image_unique` | octets d'une image (ou `None`) | `{source:"drone_ia", statut:"ok"|"modele_non_disponible", espece_identifiee, score_classification, alternatives:[top-3], texture:{classe}, niveau_confiance}` | Score ≥ 0,85 → eleve ; ≥ 0,65 → moyen ; sinon faible (et alors **aucune texture**). Texture déduite via `TABLE_ESPECE_TEXTURE`. Sans modèle ou en cas d'erreur → `modele_non_disponible`, jamais d'espèce inventée. | `POST /api/ia/espece` (une photo à la fois) |
+| Drone/IA — plusieurs photos | `agents/drone_ia_agent.py :: agreger_especes_observees` | liste `[{espece, confiance, source}]` (`source` = `"ia"` si l'utilisateur a confirmé la 1re proposition du modèle, `"corrigee"` s'il a choisi une autre espèce) | même format que ci-dessus + `nb_photos`, `confirmee_par_utilisateur`, `photos` (chaque photo telle que comptée), ou `None` si aucune photo sûre | Une espèce corrigée par l'utilisateur reçoit une confiance **fixe de 0,65** (`CONFIANCE_ESPECE_CORRIGEE` : compte comme « moyen », jamais « élevé »). Ignore les photos de confiance « faible » ; espèce dominante = plus grande **somme** des confiances ; score = moyenne des confiances de cette espèce. | `post_diagnostic_fusion` si `especes_observees` est fourni (champ rempli par le front) |
 | Drone/IA — zonage | `agents/drone_ia_agent.py :: traiter_batch_images` | images + coordonnées GPS + espèces manuelles éventuelles | `{zones_creees, images_ignorees, zones:[{zone_id, numero_zone, espece_dominante, texture_indiquee, nb_points, point_mesure_lat/lon}]}` | Classification par image puis **DBSCAN** (eps = 0,0005° ≈ 55 m, min_samples = 1) ; une `ZoneHomogene` créée par groupe, avec l'espèce majoritaire. | `POST /api/parcelles/{id}/drone/images` (tâche de fond) |
-| Fusion | `agents/fusion_agent.py :: fusionner_diagnostics` [NON COMMITÉ] | `{drone_ia, pedologique, soilgrids, capteur}` (chaque valeur = résultat d'agent ou `None`) | `{texture_finale, niveau_confiance_final, divergences:[{propriete:"texture", valeurs_par_source, source_retenue, raison}], sources_utilisees, contexte_secondaire:{humidite_pct, conductivite…, note}|None}` | Voir §4.4. **Ne fusionne que la texture.** | `post_diagnostic_fusion` |
+| Fusion | `agents/fusion_agent.py :: fusionner_diagnostics` | `{drone_ia, pedologique, soilgrids, capteur}` (chaque valeur = résultat d'agent ou `None`) | `{texture_finale, niveau_confiance_final, regle_appliquee, divergences:[{propriete, valeurs_par_source, source_retenue, distance, niveau_desaccord, raison, recommandation}], recommandation, ph:{ph_final, source, ph_soilgrids, ph_capteur, ecart, niveau_desaccord}, sources_utilisees, contexte_secondaire}` | Voir §4.4. Arbitre la **texture** et le **pH**. | `post_diagnostic_fusion` |
 
 Table espèce → texture (`agents/drone_ia_agent.py :: TABLE_ESPECE_TEXTURE`) :
 
@@ -253,7 +254,7 @@ Table espèce → texture (`agents/drone_ia_agent.py :: TABLE_ESPECE_TEXTURE`) :
 | Faidherbia albida (Kad) | limoneux_fertile | limoneux |
 | Anogeissus leiocarpus (Guedjane) | limoneux | limoneux |
 | Balanites aegyptiaca (Soump) | aucune | — |
-| Acacia tortilis | aucune [NON COMMITÉ] | — |
+| Acacia tortilis | aucune | — |
 
 (Les noms wolof viennent du glossaire du prompt AgriBot, `services/agribot_prompt.py :: REGLES`.)
 
@@ -274,7 +275,7 @@ Table espèce → texture (`agents/drone_ia_agent.py :: TABLE_ESPECE_TEXTURE`) :
 | Nature des agents | Fonctions Python ; pas de classe d'agent, pas de messages, pas de file, pas de framework multi-agents |
 | Orchestrateur | Les routeurs FastAPI : `routers/diagnostic.py :: post_diagnostic_fusion` (diagnostic) et `routers/itk.py :: post_itk` (ITK) |
 | Format échangé | Dictionnaires Python « harmonisés » : chaque agent de diagnostic renvoie au minimum `source`, une clé `texture` et `niveau_confiance` |
-| Ordre (diagnostic) | SoilGrids → Pédologique (si fourni) → Capteur (si fourni) → Drone/IA (si `especes_observees` ou `simuler_drone_ia`) → Fusion |
+| Ordre (diagnostic) | SoilGrids → Pédologique (si fourni) → Capteur (si fourni) → Drone/IA (si `especes_observees`) → Fusion |
 | Ordre (ITK) | Culture → Fertilisation → Irrigation → Semis → Validation ; puis construction de la traçabilité (`_construire_tracabilite`) et des vidéos (`services/itk_videos.py`) |
 | Tolérance aux pannes | SoilGrids indisponible → la fusion continue sans lui (erreur listée dans `erreurs`) ; Open-Meteo indisponible → ITK sans irrigation, validation « incomplet » |
 | Lien diagnostic → ITK | Fait par le **front** (voir §4.1). La base garde le lien `itk.diagnostic_id` uniquement pour un compte connecté |
@@ -282,61 +283,41 @@ Table espèce → texture (`agents/drone_ia_agent.py :: TABLE_ESPECE_TEXTURE`) :
 
 ### 4.4 Agent de fusion — algorithme réel
 
-Fichier : `backend/app/agents/fusion_agent.py :: fusionner_diagnostics`.
+Fichier : `backend/app/agents/fusion_agent.py :: fusionner_diagnostics` (réécrit le 2026-10-10, commit `cd88624`, pour suivre la section 5.5 de la méthodologie). Il y a **deux hiérarchies distinctes**, selon la propriété arbitrée :
 
-**Ordre de priorité codé** (`PRIORITE`) : `["drone_ia", "pedologique", "soilgrids", "capteur"]`, soit Drone/IA > Pédologique > SoilGrids > Capteur. Il s'applique **uniquement à la texture**.
-
-Extraction d'une classe de texture comparable par source (`_extraire_classe_texture`) :
-
-| Source | Classe utilisée |
+| Propriété | Hiérarchie codée |
 |---|---|
-| pedologique | `texture.classe` telle que saisie |
-| soilgrids | classe calculée depuis les % (`_classifier_texture_depuis_pourcentages`) : argile ≥ 35 → argileux ; argile ≥ 20 et sable ≥ 45 → sablo-argileux ; sable ≥ 65 → sableux ; limon ≥ 40 → limoneux ; sinon sablo-limoneux (simplification, pas le triangle USDA) |
-| drone_ia | 1er mot de la texture de l'espèce (`sableux_sale` → `sableux`) [NON COMMITÉ] |
-| capteur | **toujours `None`** : le capteur ne participe jamais à la texture ; humidité et conductivité sont seulement recopiées dans `contexte_secondaire`, « indicatif seulement » |
+| Texture / structure | Test pédologique **et** végétation indicatrice au **même niveau** (ils se co-valident) **>** SoilGrids. Le capteur ne mesure pas la texture et n'y participe jamais. |
+| pH / fertilité | SoilGrids **>** capteur 8-en-1 (le pH du capteur reste affiché et comparé, mais SoilGrids est retenu quand il existe). |
 
-Pseudo-code :
+**Comparer des textures.** Chaque source est ramenée à une classe (sableux, sablo-limoneux, limoneux, sablo-argileux, argileux) et à un point (sable %, argile %) :
+- SoilGrids : classe calculée depuis ses pourcentages réels (argile ≥ 35 → argileux ; argile ≥ 20 et sable ≥ 45 → sablo-argileux ; sable ≥ 65 → sableux ; limon ≥ 40 → limoneux ; sinon sablo-limoneux), point = ses pourcentages réels.
+- Test pédologique et végétation : classe de la source, point = centre de cette classe dans le triangle textural (`TEXTURE_CENTROIDES` : sableux (86, 5), sablo-limoneux (68, 10), limoneux (40, 18), sablo-argileux (60, 27), argileux (20, 60)) **[À VALIDER AGRONOME, indiqué dans le code]**. La texture d'une espèce végétale porte parfois un qualificatif (`sableux_sale`) : seul le premier mot est comparé.
+- **Distance** = distance euclidienne entre deux points, en points de pourcentage. Niveau de désaccord : **< 20 faible** (classes voisines), **20 à 40 modéré**, **> 40 fort** **[À VALIDER AGRONOME]**.
 
-```
-fonction fusionner_diagnostics(resultats):
-    sources_disponibles = [s dans PRIORITE si resultats[s] n'est pas None]
-    contexte_secondaire = humidité + conductivité du capteur (si capteur présent), sinon None
+**Cas traités pour la texture** (`_arbitrer_texture`) :
 
-    si aucune source disponible:
-        renvoyer texture_finale=None, confiance="faible", divergences=[]
+| Situation | Texture retenue | Confiance finale |
+|---|---|---|
+| Test pédologique **et** végétation d'accord | La classe commune | **eleve** (seul cas où « élevé » est possible). Si SoilGrids diffère, la divergence est tracée mais les deux sources de terrain l'emportent |
+| Les deux sources de terrain divergent, **avec** SoilGrids | La source de terrain dont le point est le plus proche de SoilGrids (SoilGrids sert d'arbitre) | Désaccord faible → au plus « moyen » ; modéré **et** SoilGrids confirme la source retenue → au plus « moyen » ; sinon (fort, ou modéré non confirmé) → **faible** + recommandation de nouvelle mesure |
+| Les deux sources de terrain divergent, **sans** SoilGrids | La source de terrain la plus confiante (égalité : le test pédologique, observation par manipulation directe) | Mêmes règles, sans confirmation possible |
+| **Une seule** source de terrain, sans SoilGrids | Cette source | Sa confiance, au plus « moyen » |
+| Une seule source de terrain, **SoilGrids d'accord** | La classe commune | Sa confiance **+ 1 cran, plafonnée à « moyen »** (pas de co-validation) |
+| Une seule source de terrain, **SoilGrids en désaccord** | La source de terrain | Fort → **faible** + recommandation ; sinon sa confiance, au plus « moyen » |
+| **SoilGrids seul** | SoilGrids | Sa confiance, au plus « moyen » (estimation à maille de 250 m) |
+| Aucune source de texture | `None` | **faible** + recommandation (test pédologique ou photos) |
 
-    classes = {s: classe_texture(s) pour s dans sources_disponibles}
-    sources_avec_classe = sources de sources_disponibles dont la classe n'est pas None (ordre PRIORITE conservé)
+**pH** (`_arbitrer_ph`) : `ph_final` = pH de SoilGrids s'il existe, sinon pH du capteur. Si les deux existent, l'écart en valeur absolue donne le niveau : **< 0,5 faible, < 1 modéré, ≥ 1 fort** **[À VALIDER AGRONOME]** ; un désaccord modéré ou fort est tracé dans `divergences`, un désaccord fort ajoute la recommandation de réétalonner le capteur avec des solutions tampons.
 
-    si sources_avec_classe est vide:
-        texture_finale = None ; confiance = "faible"
-    sinon:
-        source_prioritaire = sources_avec_classe[0]
-        texture_finale = classes[source_prioritaire]
-        si toutes les classes sont identiques:                 # CONVERGENCE
-            base = meilleure confiance individuelle (faible=0, moyen=1, eleve=2)
-            bonus = 1 si au moins 2 sources, sinon 0
-            confiance = min(base + bonus, 2)
-        sinon:                                                  # DÉSACCORD
-            ajouter divergence {propriete:"texture", valeurs_par_source, source_retenue=source_prioritaire,
-                                raison:"hiérarchie méthodologique appliquée (Drone/IA > Pédologique > SoilGrids > Capteur)"}
-            confiance = min(confiance de source_prioritaire, 1)     # plafonnée à "moyen"
+**Recommandations de nouvelle mesure** (texte fixe par source : refaire le test de la boulette et la sédimentation sur 2 ou 3 points ; prendre 2 ou 3 photos de plus de la végétation dominante ; confirmer SoilGrids par un test de sédimentation ou une analyse en laboratoire). Elles sont concaténées dans `recommandation`.
 
-    renvoyer texture_finale, confiance, divergences, sources_utilisees=sources_disponibles, contexte_secondaire
-```
-
-| Situation | Confiance finale |
-|---|---|
-| Aucune source / aucune classe de texture | faible |
-| 1 seule source avec texture | confiance de cette source (pas de bonus) |
-| ≥ 2 sources, toutes d'accord | meilleure confiance + 1 cran (maximum eleve) |
-| ≥ 2 sources en désaccord | confiance de la source prioritaire, plafonnée à moyen ; divergence tracée |
-
-Ce que la fusion **ne fait pas** : pas de fusion du pH ni de la fertilité, pas de moyenne pondérée, pas de mesure de l'ampleur du désaccord (faible/modéré/fort), pas de recommandation de nouvelle mesure, pas de co-validation pédologie + végétation.
+Principes conservés : le désaccord est **toujours tracé** dans `divergences` (jamais masqué, section 14) ; les agents absents (`None`) sont ignorés sans erreur ; l'humidité et la conductivité du capteur sont seulement recopiées dans `contexte_secondaire`, « indicatif seulement ».
 
 Autres sorties liées :
-- Le front passe à l'écran « anomalie » si `divergences` n'est pas vide (`pages/SoilAnalysisFlow.tsx :: lancerDiagnostic`).
-- En base (`routers/diagnostic.py`), les % de texture enregistrés sont **ceux de SoilGrids**, et le pH enregistré est **celui du capteur s'il existe, sinon celui de SoilGrids**. Toutes les sorties brutes des agents sont gardées dans `diagnostics.sources_json`.
+- Le front affiche l'écran « désaccord » (`small-anomaly`) seulement s'il y a une recommandation ou un désaccord modéré ou fort : un désaccord faible n'alarme pas (`pages/SoilAnalysisFlow.tsx :: lancerDiagnostic`).
+- En base (`routers/diagnostic.py`), les % de texture enregistrés sont **ceux de SoilGrids**, le pH enregistré est **`fusion.ph.ph_final`** (SoilGrids d'abord), et toutes les sorties brutes des agents sont gardées dans `diagnostics.sources_json` (avec `etape: "fusion"` ; pour une photo, la liste `photos` telle que comptée).
+- La fusion **complète** le diagnostic initial créé à l'ouverture de l'analyse (`diagnostic_id`) au lieu d'en insérer un second ; une valeur absente de la fusion n'écrase pas celle déjà enregistrée.
 
 ### 4.5 Agents ITK — formules codées
 
@@ -360,28 +341,28 @@ Référentiel des cultures (`agents/cultures_reference.py :: CULTURES`, signalé
 
 Note : le texte « argileux » n'est compatible ni toléré pour aucune culture, donc une texture argileuse donne un score texture de 0 partout.
 
-Traçabilité : `routers/itk.py :: _construire_tracabilite` produit une ligne par élément (culture, mention ou déficits NPK, 6 valeurs d'irrigation, 2 valeurs de semis, statut de validation), avec `source`, `agent_responsable`, `regle_appliquee`, `niveau_confiance`. Elle est persistée dans `tracabilite_itk` seulement si l'ITK est enregistré.
+Traçabilité : `routers/itk.py :: _construire_tracabilite` produit une ligne par élément (culture, mention ou déficits NPK, 6 valeurs d'irrigation, 2 valeurs de semis, statut de validation), avec `source`, `agent_responsable`, `regle_appliquee`, `niveau_confiance`. `_lignes_diagnostic` y ajoute en tête deux lignes issues de la fusion (texture finale avec la règle appliquée, le niveau de désaccord et la recommandation éventuelle ; pH retenu avec sa source et l'écart avec le capteur) lorsque le front envoie `fusion_diagnostic`. Elle est persistée dans `tracabilite_itk` seulement si l'ITK est enregistré.
 
 ### 4.6 Ce qui alimente réellement chaque agent depuis l'interface
 
 | Source / agent | Saisie dans l'UI | Arrive au backend ? | Détail |
 |---|---|---|---|
-| SoilGrids | Position GPS du téléphone (repli sur des coordonnées par défaut si refus, `COORDS_REPLI`) | ✅ Oui | Deux fois : à l'ouverture (`/api/analyse/initialiser` [NON COMMITÉ]) puis dans la fusion |
-| Test pédologique | Étape `small-pedologie` : texture + 4 tests optionnels | ✅ Oui | Champs vides envoyés comme `undefined` (non faits), jamais 0 |
-| Capteur 8-en-1 | Étape `small-sensor` : saisie manuelle | ✅ Partiel | Seuls pH, humidité, N, P, K, conductivité sont envoyés ; **température et luminosité jamais envoyées**, donc toujours « manquantes » (confiance du capteur au mieux « moyen ») |
-| Drone/IA (petite surface) | Étape `small-photos` | ❌ Non | Simulé : le bouton remplit un tableau avec `'taken'`, aucune caméra, aucun fichier |
-| Drone/IA (grande surface) | Étape `large-manual-flight` : import de photos → `POST /api/ia/espece` → l'utilisateur confirme l'espèce | ❌ Non vers la fusion | Les espèces confirmées restent dans l'état React (`photosIA`) ; le bouton suivant mène à `large-auto-fertility`, écran **simulé**. Le champ `especes_observees` de la fusion n'est jamais rempli |
-| Zonage DBSCAN | — | ❌ Non | `POST /api/parcelles/{id}/drone/images` n'est appelé par aucune page |
+| SoilGrids | Position GPS du téléphone (repli sur des coordonnées par défaut si refus, `COORDS_REPLI`, avec avertissement) | ✅ Oui | Deux fois : à l'ouverture (`/api/analyse/initialiser`) puis dans la fusion |
+| Végétation indicatrice (petite surface) | Étape `small-photos` (facultative) : bouton « Prendre une photo » (`capture="environment"` : caméra arrière sur téléphone, sélecteur de fichiers sur ordinateur) | ✅ Oui | `POST /api/ia/espece` par photo, puis **confirmation** de l'espèce par l'utilisateur (3 propositions + « Aucune de ces espèces »). Envoyée dans `especes_observees` avec `source: "ia"` (1re proposition confirmée, probabilité du modèle) ou `"corrigee"` (autre espèce choisie, ou modèle indisponible : confiance fixe 0,65). Les photos non confirmées ou écartées ne sont pas envoyées |
+| Végétation indicatrice (grande surface) | Étape `large-manual-flight` : import de plusieurs photos | ✅ Oui | Même composant de confirmation, même envoi |
+| Test pédologique | Étape `small-pedologie` : texture + 4 tests optionnels, avec tutoriels | ✅ Oui | Texture laissée vide → test non envoyé ; champs vides envoyés comme `undefined`, jamais 0 |
+| Capteur 8-en-1 | Étape `small-sensor` : saisie manuelle | ✅ Partiel | Seuls pH, humidité, N, P, K, conductivité sont envoyés ; température et luminosité jamais. **Les champs sont préremplis de valeurs fictives (pH 6,2, humidité 45, N 40, P 20, K 30, conductivité 0,8)** : si l'utilisateur ne les modifie pas, elles partent comme de vraies mesures |
+| Surface de la parcelle | Champ de saisie (défaut 500 m²), ou calculée à partir des 4 coins GPS (grande surface automatique, formule du lacet sur projection locale) | ✅ | Utilisée par l'irrigation et les semis |
+| Zonage DBSCAN | — | ❌ Non | `POST /api/parcelles/{id}/drone/images` n'est appelé par aucune page : toujours une seule zone |
 | Culture / saison | Aucun choix | ✅ Valeur fixe | `saison: 'hivernage'` codé en dur ; culture choisie automatiquement |
-| pH pour l'ITK | — | ✅ | Le front envoie le pH du capteur s'il existe, sinon celui de SoilGrids |
-| NPK pour l'ITK | — | ✅ | `capteur.npk_indicatif` (donc toujours non validé → fertilisation qualitative) |
-| Surface | Champ surface (défaut 500 m²) | ✅ | Utilisée par irrigation et semis |
+| pH pour l'ITK | — | ✅ | `fusion.ph.ph_final` (SoilGrids prioritaire) ; le résumé complet de la fusion est aussi envoyé pour la traçabilité |
+| NPK pour l'ITK | — | ✅ | `capteur.npk_indicatif` (toujours non validé → fertilisation qualitative) |
 
-Conséquence : **dans l'usage réel, la fusion compare au plus 2 textures (pédologique et SoilGrids)** ; la priorité de Drone/IA n'est jamais exercée depuis l'interface.
+Conséquence : depuis l'interface, la fusion peut maintenant comparer **jusqu'à trois sources de texture** (test pédologique, végétation, SoilGrids) et la co-validation du terrain est exercée.
 
 ---
 
-## 5. MODÈLE IA (végétation indicatrice) — [NON COMMITÉ]
+## 5. MODÈLE IA (végétation indicatrice)
 
 | Élément | Valeur | Source |
 |---|---|---|
@@ -400,7 +381,7 @@ Conséquence : **dans l'usage réel, la fusion compare au plus 2 textures (pédo
 | Temps d'inférence | ~0,5 s sur CPU, plusieurs secondes au 1er appel (chargement) — **chiffre tiré d'un commentaire, non mesuré ici** [À CONFIRMER] | `routers/ia.py` (commentaire) |
 | Fichiers de poids | `backend/modeles_ia/bioclip/bioclip_classifier.joblib` (≈ 33 Ko, tête seulement) ; les poids BioCLIP sont téléchargés depuis Hugging Face au premier appel | `drone_inference_service.py :: _charger_bioclip` |
 | Notebook d'entraînement et dataset | **Absents du dépôt** [À CONFIRMER : emplacement et origine des images] | — |
-| Routes qui l'utilisent | `POST /api/ia/espece` (utilisée par le front) ; `POST /api/parcelles/{id}/drone/images` (non utilisée par le front) | `routers/ia.py`, `routers/drone.py` |
+| Routes qui l'utilisent | `POST /api/ia/espece` (utilisée par le front, une photo à la fois) ; `POST /api/parcelles/{id}/drone/images` (non utilisée par le front) | `routers/ia.py`, `routers/drone.py` |
 | Comportement en cas de problème | Pas de tête → `HF_MODEL_ID` éventuel ; sinon ou en cas d'erreur → `{"statut": "modele_non_disponible"}` et l'UI propose une sélection manuelle parmi les 8 espèces | `drone_inference_service.py :: predict_espece`, `routers/ia.py :: classer_espece` |
 | Seuils de confiance | ≥ 0,85 élevé, ≥ 0,65 moyen, sinon faible (aucune texture déduite) | `drone_ia_agent.py :: _niveau_confiance` |
 | Limites de taille | Image ≤ 10 Mo, type `image/*` | `routers/ia.py` |
@@ -424,7 +405,7 @@ Autre modèle encore présent : modèle **Teachable Machine** (`public/my_model/
 | 7. Génération | `ministral-8b-latest`, `frequency_penalty = 0.4` | `services/mistral_chat.py :: generer_reponse_chat` |
 | 8. Garde-fous | Voir §6.4 | `services/agribot_postcontrole.py` |
 | 9. Fiabilité affichée | `elevee` si données de parcelle (plafonnée par la confiance du diagnostic) ; `moyenne` si sources RAG ; `faible` en conseil général ou si un garde-fou s'est déclenché | `post_repondre` |
-| 10. Cartes variétés | Si la question parle de « variété » (français) : cartes construites depuis les fiches du catalogue ISRA récupérées, jamais depuis le texte du modèle [NON COMMITÉ] | `services/agribot_cartes.py :: extraire_cartes_varietes` |
+| 10. Cartes variétés | Si la question parle de « variété » (français) : cartes construites depuis les fiches du catalogue ISRA récupérées, jamais depuis le texte du modèle | `services/agribot_cartes.py :: extraire_cartes_varietes` |
 | 11. Vidéos | Jusqu'à 2 vidéos Access Agriculture choisies par mots-clés français et wolof | `services/agribot_videos.py :: rechercher_videos_pertinentes` |
 | 12. Persistance | Question et réponse dans `messages_agribot` (avec sources, cartes, vidéos, fiabilité) pour un utilisateur connecté | `post_repondre` |
 
@@ -448,7 +429,7 @@ Prompt système = `REGLES` + « Réponds en FRANÇAIS/WOLOF » + `CONTEXTE` (blo
 | Embeddings | `mistral-embed`, 1024 dimensions ; 3 essais réseau + 5 essais en cas de quota (429) | `services/embeddings.py :: generer_embedding` |
 | Recherche | Distance cosinus pgvector (`<=>`), index HNSW (migration 013) | `services/rag.py` |
 | Nombre de passages | k = **5** (`TOP_K_DEFAUT`) ; pour les références : 20 candidats lus puis **2 fragments maximum par document** | `services/rag.py :: rechercher_references_pertinentes` |
-| Seuil de pertinence | Similarité ≥ **0,78** (`SEUIL_SIMILARITE`) [modification NON COMMITÉE : retrait de l'ancien seuil secondaire 0,85] | `services/rag.py` |
+| Seuil de pertinence | Similarité ≥ **0,78** (`SEUIL_SIMILARITE`) (l'ancien seuil secondaire de 0,85 a été retiré) | `services/rag.py` |
 | Corpus en base | 2422 fragments, 40 documents (FAO, ISRA, DAPSA, IFDC, CIRAD, ICRISAT, RECA Niger, cours USSEIN, catalogue variétal, fiches maladies tomate…) ; colonne `zone` pour signaler les documents hors Sénégal | comptage base ; `backend/data/AgriBot_Corpus/catalogue_corpus.csv` |
 | Savoirs endogènes | Embedding calculé à l'enregistrement d'un savoir ; **table vide** aujourd'hui | `routers/savoirs.py :: create_savoir` |
 
@@ -536,13 +517,13 @@ Aucune route ne vérifie de jeton : quand un `user_id` est nécessaire, il est *
 | Méthode | Route | Rôle | Entrée | Sortie | Agents / services | Auth | Utilisée par le front ? |
 |---|---|---|---|---|---|---|---|
 | GET | `/health` | Santé | — | `{status:"ok"}` | — | Aucune | Docker |
-| POST | `/api/analyse/initialiser` [NON COMMITÉ] | SoilGrids à l'ouverture ; crée parcelle + zone + diagnostic initial si compte | `{lat, lon, user_id?, surface_m2?}` | `{soilgrids, erreurs, enregistre, parcelle_id, zone_id, diagnostic_id}` | SoilGrids | user_id non vérifié | ✅ |
+| POST | `/api/analyse/initialiser` | SoilGrids à l'ouverture ; crée parcelle + zone + diagnostic initial si compte | `{lat, lon, user_id?, surface_m2?}` | `{soilgrids, erreurs, enregistre, parcelle_id, zone_id, diagnostic_id}` | SoilGrids | user_id non vérifié | ✅ |
 | GET | `/api/diagnostic/soilgrids` | SoilGrids seul | `lat, lon` | résultat SoilGrids | SoilGrids | Aucune | ❌ |
-| POST | `/api/diagnostic/fusion` | Diagnostic multi-sources | `FusionDiagnosticRequest` (lat, lon, test_pedologique?, mesures_capteur?, especes_observees?, simuler_drone_ia, zone_id?, diagnostic_id?) | `{drone_ia, soilgrids, pedologique, capteur, fusion, erreurs, diagnostic_id}` | SoilGrids, Pédologique, Capteur, Drone/IA, Fusion | Aucune | ✅ |
+| POST | `/api/diagnostic/fusion` | Diagnostic multi-sources | `FusionDiagnosticRequest` (lat, lon, test_pedologique?, mesures_capteur?, especes_observees?, zone_id?, diagnostic_id?) | `{drone_ia, soilgrids, pedologique, capteur, fusion, erreurs, diagnostic_id}` | SoilGrids, Pédologique, Capteur, Drone/IA, Fusion | Aucune | ✅ |
 | POST | `/api/diagnostic/capteur` | Agent Capteur seul | 8 mesures | résultat Capteur | Capteur | Aucune | ❌ |
 | POST | `/api/itk` | Génère l'ITK | `ITKRequest` (lat, lon, surface_m2, saison, texture_finale, ph, niveau_confiance_diagnostic, npk_disponible, efficience, culture?, langue, zone_id?, diagnostic_id?) | `{diagnostic_utilise, cultures_classees, culture_choisie, fertilisation, irrigation, semis, validation, tracabilite, erreurs, itk_id, videos}` | Culture, Fertilisation, Irrigation, Semis, Validation, vidéos ITK | Aucune | ✅ |
 | GET | `/api/itk/{itk_id}/tracabilite` | Relire la traçabilité | itk_id | liste de lignes | — | Aucune | ❌ |
-| POST | `/api/ia/espece` [NON COMMITÉ] | Classer une photo | fichier `image` | `{statut, espece_identifiee, niveau_confiance, alternatives:[top-3 + texture], especes_disponibles}` | Drone/IA (BioCLIP) | Aucune | ✅ |
+| POST | `/api/ia/espece` | Classer une photo | fichier `image` | `{statut, espece_identifiee, niveau_confiance, alternatives:[top-3 + texture], especes_disponibles}` | Drone/IA (BioCLIP) | Aucune | ✅ |
 | POST | `/api/parcelles` | Créer une parcelle | `{nom, lat, lon, surface_m2, user_id}` | parcelle | — | user_id non vérifié | ✅ (si pas déjà créée par l'initialisation) |
 | GET | `/api/parcelles/{id}` | Lire une parcelle | id | parcelle | — | Aucune | ❌ |
 | POST | `/api/parcelles/zones` | Créer une zone | `{parcelle_id, numero_zone, point_mesure_lat/lon}` | zone | — | Aucune | ✅ (idem) |
@@ -572,7 +553,7 @@ Codes d'erreur transverses (`main.py`) : base non configurée ou injoignable →
 
 | Route | Page | Dans le menu ? | État |
 |---|---|---|---|
-| `/` | HomePage | ✅ | Réel (dernier diagnostic pour un compte connecté) [NON COMMITÉ] |
+| `/` | HomePage | ✅ | Réel (dernier diagnostic pour un compte connecté) |
 | `/analyse-sol-v2` | SoilAnalysisFlow | ✅ (« Analyse Sol ») | Réel + parties simulées (voir 9.3) |
 | `/chat` | AIChatPage | ✅ | Réel |
 | `/carte` | InteractiveMapPage | ✅ | Réel (cercles, couleur = niveau de confiance) |
@@ -582,19 +563,19 @@ Codes d'erreur transverses (`main.py`) : base non configurée ou injoignable →
 | `/auth`, `/reset-password`, `/profile` | Auth, réinitialisation, profil | — | Supabase Auth |
 | `/analyse-sol` | SoilAnalysisPage (Teachable Machine) | ❌ | Ancienne version, écrit dans une table `analyses` qui n'existe dans aucun script SQL du dépôt |
 
-Mode démo : `isDemoMode` vaut vrai tant qu'aucun compte Supabase n'est connecté (`App.tsx`) [NON COMMITÉ]. En mode démo, l'analyse marche mais rien n'est enregistré (bandeau orange « Mode test ») et AgriBot n'a pas d'historique.
+Mode démo : `isDemoMode` vaut vrai tant qu'aucun compte Supabase n'est connecté (`App.tsx`). En mode démo, l'analyse marche mais rien n'est enregistré (bandeau orange « Mode test ») et AgriBot n'a pas d'historique.
 
 ### 9.2 Parcours « petite surface » (`pages/SoilAnalysisFlow.tsx`)
 
 | Étape (`step`) | Ce que voit l'utilisateur | Réel / simulé |
 |---|---|---|
-| ouverture | Récupération GPS + appel `/api/analyse/initialiser` ; affichage des % SoilGrids | Réel [NON COMMITÉ] |
+| ouverture | Récupération GPS + appel `/api/analyse/initialiser` ; carte « Votre parcelle » avec les % SoilGrids, l'avertissement si la position n'est pas utilisée, et « enregistré » ou « mode test » | Réel |
 | `entry` | Choix petite / grande surface ; « Mon dernier diagnostic » (`history`) pour un compte | Réel |
-| `small-photos` | 3 cases photo | **Simulé** (aucune capture) |
-| `small-sensor` | Saisie pH, humidité, N, P, K, conductivité | Réel (saisie manuelle) |
-| `small-pedologie` | Texture + 4 tests optionnels, avec tutoriels (`components/LabSteps.tsx`) | Réel |
+| `small-photos` | « Végétation indicatrice » (facultatif) : caméra ou fichier, classement par l'IA, confirmation de l'espèce | **Réel** |
+| `small-sensor` | Saisie pH, humidité, N, P, K, conductivité (champs préremplis de valeurs fictives) | Saisie manuelle |
+| `small-pedologie` | Texture + 4 tests optionnels, avec tutoriels (`components/LabSteps.tsx`) ; la texture peut être laissée vide | Réel |
 | `small-loading` | Appels fusion puis ITK | Réel |
-| `small-result` / `small-anomaly` | Texture finale, confiance par source, culture, fertilisation (mention de prudence), irrigation, semis, vidéos | Réel (`small-anomaly` si divergences) |
+| `small-result` / `small-anomaly` | Texture finale, confiance par source, recommandation de nouvelle mesure éventuelle, culture, fertilisation (mention de prudence), irrigation, semis, vidéos. `small-anomaly` seulement si désaccord modéré ou fort ou recommandation | Réel |
 | `small-erreur` | Message si le backend ne répond pas | Réel |
 | `small-labo` | Rappel des tests de poche | Contenu statique |
 
@@ -602,11 +583,13 @@ Mode démo : `isDemoMode` vaut vrai tant qu'aucun compte Supabase n'est connect�
 
 | Étape | Réel / simulé |
 |---|---|
-| `large-choice` (auto / manuel) | Interface |
-| `large-auto-corners`, `large-auto-confirmed` | Tracé des coins : [À CONFIRMER si le GPS est réellement enregistré ; aucune requête backend dans ces étapes] |
-| `large-auto-scanning` | **Simulé** (barre de progression, « 37 zones », image décorative externe) |
-| `large-manual-flight` | **Réel** : import de photos → `POST /api/ia/espece` → top-3 + texture indiquée → confirmation par l'utilisateur [NON COMMITÉ] |
-| `large-auto-fertility` | **Simulé**, avec avertissement explicite dans l'UI : carte, scores et doses ne correspondent pas à la parcelle |
+| `large-choice` (automatique / manuel) | Interface |
+| `large-auto-corners` | **Réel** : 4 coins relevés avec le GPS du téléphone, surface calculée (formule du lacet) puis reportée dans le champ surface |
+| `large-manual-flight` | **Réel** : import de photos → `POST /api/ia/espece` → confirmation de l'espèce → bouton vers `small-sensor` |
+| puis `small-sensor` → `small-pedologie` → fusion + ITK → `small-result` | **Réel** (mêmes écrans que la petite surface) |
+| `large-auto-confirmed`, `large-auto-scanning`, `large-auto-fertility` | **Simulés** (barre de progression, « 37 zones », carte de fertilité, doses fictives) ; **hors du parcours** actuel, conservés dans le code en attendant leur suppression |
+
+La grande surface produit **un seul diagnostic pour toute la parcelle** : le découpage en plusieurs zones homogènes (méthodologie 6.2) n'est pas branché.
 
 ### 9.4 PWA et hors-ligne réel
 
@@ -628,10 +611,12 @@ sequenceDiagram
   actor U as Producteur
   participant F as SoilAnalysisFlow.tsx
   participant AN as analyse.py::initialiser_analyse
+  participant IA as ia.py::classer_espece
   participant DG as diagnostic.py::post_diagnostic_fusion
   participant SG as soilgrids_agent::query_soilgrids
   participant PE as pedologique_agent
   participant CA as capteur_agent
+  participant DR as drone_ia_agent::agreger_especes_observees
   participant FU as fusion_agent::fusionner_diagnostics
   participant IT as itk.py::post_itk
   participant OM as Open-Meteo
@@ -644,22 +629,26 @@ sequenceDiagram
   SG-->>AN: texture %, pH, C, N, CEC, confiance
   AN->>DB: INSERT parcelle, zone n°1, diagnostic initial (SoilGrids)
   AN-->>F: soilgrids, zone_id, diagnostic_id
-  U->>F: photos (simulées), saisie capteur, test pédologique
-  F->>DG: POST /api/diagnostic/fusion {lat, lon, test_pedologique, mesures_capteur, zone_id, diagnostic_id}
+  U->>F: photo(s) de végétation (facultatif)
+  F->>IA: POST /api/ia/espece (une photo)
+  IA-->>F: top-3 espèces + texture indiquée
+  U->>F: confirme l'espèce, saisit le capteur, fait le test pédologique (facultatif)
+  F->>DG: POST /api/diagnostic/fusion {lat, lon, test_pedologique?, mesures_capteur, especes_observees?, zone_id, diagnostic_id}
   DG->>SG: query_soilgrids (2e appel)
   DG->>PE: evaluer_test_pedologique(...)
   DG->>CA: evaluer_mesures_capteur(...)
-  DG->>FU: fusionner_diagnostics({drone_ia:None, pedologique, soilgrids, capteur})
-  FU-->>DG: texture_finale, niveau_confiance_final, divergences
-  DG->>DB: UPDATE diagnostic (texture SoilGrids, pH capteur sinon SoilGrids, NPK, sources_json)
+  DG->>DR: agreger_especes_observees(...)
+  DG->>FU: fusionner_diagnostics({drone_ia, pedologique, soilgrids, capteur})
+  FU-->>DG: texture_finale, confiance, regle_appliquee, divergences, recommandation, ph
+  DG->>DB: UPDATE du diagnostic initial (texture SoilGrids, pH retenu, NPK, sources_json)
   DG-->>F: résultats des agents + fusion + diagnostic_id
-  F->>IT: POST /api/itk {texture_finale, ph, npk_disponible, surface, saison:"hivernage", zone_id, diagnostic_id}
+  F->>IT: POST /api/itk {texture_finale, ph (ph_final), fusion_diagnostic, npk_disponible, surface, saison:"hivernage", zone_id, diagnostic_id}
   IT->>IT: recommander_cultures → calculer_fertilisation (qualitative)
   IT->>OM: ET0 + pluie du jour
-  IT->>IT: _calculer_bilan_hydrique → calculer_semis → valider_itk → _construire_tracabilite
+  IT->>IT: _calculer_bilan_hydrique → calculer_semis → valider_itk → traçabilité (diagnostic + ITK)
   IT->>DB: INSERT itk + tracabilite_itk ; lecture vidéos
   IT-->>F: ITK complet + vidéos
-  F-->>U: small-result (ou small-anomaly si divergences)
+  F-->>U: small-result (ou small-anomaly si désaccord modéré/fort)
 ```
 
 En mode démo : mêmes appels, sans `user_id`, `zone_id` ni `diagnostic_id`, donc aucune écriture en base.
@@ -710,16 +699,19 @@ En mode démo : mêmes appels, sans `user_id`, `zone_id` ni `diagnostic_id`, don
 
 ## 12. TESTS
 
-Commande lancée le 2026-10-10 : `backend/venv/Scripts/python.exe -m pytest -q` → **23 passed, 2 warnings, 12,8 s**.
+Commande lancée le 2026-10-11 : `backend/venv/Scripts/python.exe -m pytest -q` → **50 passed** (≈ 48 s).
 
-| Fichier | Nb | Ce qui est couvert |
+| Fichier | Fonctions de test | Ce qui est couvert |
 |---|---|---|
-| `tests/test_fusion_agent.py` | 4 | Convergence = confiance relevée ; la priorité gagne même minoritaire ; désaccord total → priorité ; le capteur ne touche jamais la texture |
+| `tests/test_fusion_agent.py` | 19 | Arbitrage de la texture (cas d'accord, de désaccord faible / modéré / fort, une seule source de terrain, SoilGrids seul, aucune source), pH (SoilGrids > capteur, niveaux d'écart), le capteur ne touche jamais la texture, recommandations de nouvelle mesure |
+| `tests/test_fusion_vegetation.py` | 7 | La végétation dans la fusion : photos confirmées, espèce corrigée (confiance 0,65), photos incertaines ignorées |
 | `tests/test_fertilisation_agent.py` | 4 | Aucune dose si NPK non validé, absent, ou une seule valeur non validée ; branche quantitative si tout est validé |
 | `tests/test_irrigation_agent.py` | 2 | Exemple chiffré du mémoire (besoin net 19 900 L, besoin brut ≈ 22 111 L avec tolérance) ; besoin net jamais négatif |
-| `tests/test_bioclip_integration.py` [NON COMMITÉ] | 13 | Top-3 ordonné ; tête BioCLIP chargée et classes connues ; Acacia tortilis sans texture ; modèle en panne → `modele_non_disponible` ; endpoint `/api/ia/espece` ; agrégation des photos ; fusion texture IA + SoilGrids ; fusion sans test pédologique ; initialisation sans compte et avec SoilGrids en panne |
+| `tests/test_bioclip_integration.py` | 13 | Top-3 ordonné ; tête BioCLIP chargée et classes connues ; Acacia tortilis sans texture ; modèle en panne → `modele_non_disponible` ; endpoint `/api/ia/espece` ; agrégation des photos ; fusion sans test pédologique ; initialisation sans compte et avec SoilGrids en panne |
 
-Non testé automatiquement : agent Culture, agent Semis, agent Validation, agent SoilGrids en réel (réseau), Open-Meteo réel, routes ITK et AgriBot, garde-fous AgriBot (évalués à part par `scripts/evaluer_agribot.py`, résultats dans `scripts/resultats_evaluation_agribot.md`), RAG, base de données, zonage DBSCAN, tout le front (aucun test front), inférence BioCLIP complète avec une vraie image.
+(Le total de 50 est supérieur à la somme des fonctions comptées : certains tests sont paramétrés.)
+
+Non testé automatiquement : agent Culture, agent Semis, agent Validation, agent SoilGrids en réel (réseau), Open-Meteo réel, routes ITK et AgriBot, garde-fous AgriBot (évalués à part par `scripts/evaluer_agribot.py`, résultats dans `scripts/resultats_evaluation_agribot.md`), RAG, base de données, zonage DBSCAN, tout le front (aucun test front), inférence BioCLIP complète avec une vraie image d'arbre.
 
 ---
 
@@ -732,7 +724,7 @@ Prérequis : Node 20+ [À CONFIRMER version minimale], Python 3.11, un projet Su
 cd backend
 python -m venv venv
 venv\Scripts\activate            # Windows (source venv/bin/activate sous Linux/Mac)
-pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt   # scikit-learn est figé à 1.8.0 (version d'entraînement de la tête BioCLIP)
 # créer backend/.env avec DATABASE_URL, MISTRAL_API_KEY (+ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 uvicorn app.main:app --reload --port 8000
 ```
@@ -771,22 +763,27 @@ Remarque : le premier appel à `/api/ia/espece` télécharge BioCLIP depuis Hugg
 
 ## 14. ÉCARTS AVEC LA MÉTHODOLOGIE DU MÉMOIRE
 
+Les écarts « bloquants » relevés le 2026-10-10 sur la fusion ont été **corrigés** par les commits du 2026-10-10 (voir ci-dessous). Restent les écarts suivants.
+
 | Point | Méthodologie | Code actuel | Fichier | Gravité |
 |---|---|---|---|---|
-| Hiérarchie texture | Test pédologique + végétation au même niveau, co-validés, > SoilGrids | Liste linéaire Drone/IA > Pédologique > SoilGrids > Capteur ; le Drone/IA l'emporte seul sur le test pédologique | `agents/fusion_agent.py :: PRIORITE` | Bloquant |
-| Hiérarchie fertilité | SoilGrids > capteur | Aucune fusion de la fertilité. Pire : le pH envoyé à l'ITK et enregistré est **celui du capteur en priorité**, SoilGrids seulement en repli (ordre inverse) | `pages/SoilAnalysisFlow.tsx :: lancerDiagnostic`, `routers/diagnostic.py` | Bloquant |
-| Arbitrage à 3 niveaux | Faible = fusion pondérée ; modéré = source la plus fiable ; fort = confiance réduite + nouvelle mesure | 2 cas seulement : accord (+1 cran) ou désaccord (source prioritaire, confiance plafonnée à « moyen ») ; pas de mesure de l'ampleur, pas de moyenne pondérée, pas de recommandation de nouvelle mesure | `agents/fusion_agent.py` | Important |
-| 4 sources réellement utilisées | Test pédologique, végétation, capteur, SoilGrids | Végétation jamais transmise à la fusion depuis l'UI (petite surface simulée, grande surface non branchée) ; le capteur n'entre pas dans l'arbitrage (texture seulement) | §4.6 | Bloquant |
-| Zonage grande parcelle | Zones homogènes par drone, un ITK par zone | Backend DBSCAN prêt mais non appelé ; toujours une seule zone ; écran grande surface simulé | `routers/drone.py`, `pages/SoilAnalysisFlow.tsx` | Important |
+| Hiérarchie texture | Test pédologique + végétation co-validés > SoilGrids | **Conforme** (`cd88624`) | `agents/fusion_agent.py` | Corrigé |
+| Hiérarchie fertilité (pH) | SoilGrids > capteur | **Conforme** : `ph_final` = SoilGrids d'abord ; pH enregistré en base et envoyé à l'ITK = `ph_final` | `fusion_agent.py`, `routers/diagnostic.py`, `SoilAnalysisFlow.tsx` | Corrigé (la fertilité N-P-K, elle, n'est pas arbitrée) |
+| Arbitrage à 3 niveaux | Faible / modéré / fort | **Conforme** : distance dans le triangle textural, écart de pH, recommandation de nouvelle mesure ; seuils marqués « à valider par un agronome » | `fusion_agent.py` | Corrigé (seuils à valider) |
+| 4 sources utilisées | Pédologie, végétation, capteur, SoilGrids | Les 4 atteignent la fusion depuis l'interface ; le capteur ne sert qu'au pH et au contexte (jamais à la texture, conformément à la méthodologie) | `SoilAnalysisFlow.tsx` | Corrigé |
+| **Structure fonctionnelle** | Le diagnostic produit texture + structure fonctionnelle + fertilité | **Absente** : aucun code, aucune colonne en base ; l'infiltration et le ressuyage saisis par l'utilisateur sont stockés mais pas classés | `pedologique_agent.py`, `models.py` | Important |
+| Ordre du test pédologique | Source de la fusion, réalisée aux mêmes points que le capteur, **avant** la fusion | Avant la fusion, facultatif (texture laissée vide = test non envoyé). L'idée d'un test « optionnel après la fusion » (pour affiner) a été discutée mais n'est **pas** implémentée | `SoilAnalysisFlow.tsx` | À trancher |
+| Zonage grande parcelle | Zones homogènes par drone, un ITK par zone | Backend DBSCAN prêt mais non appelé ; **une seule zone** ; surface calculée par 4 coins GPS | `routers/drone.py`, `SoilAnalysisFlow.tsx` | Important |
+| Entrée « petite / grande surface » | Le drone sert aux parcelles **hétérogènes**, quelle que soit la surface (section 6.2) | Choix par surface (< 1 ha / > 1 ha) | `SoilAnalysisFlow.tsx` | À trancher |
+| Table espèce → texture | Seules Guiera (« dior » sableux) et Piliostigma ont un lien direct avec la texture ; A. senegal / seyal fixent l'azote (zones salées), Faidherbia et Anogeissus indiquent la fertilité, A. tortilis fixe l'azote, Balanites n'indique rien | Le code associe une texture à 6 espèces (ex. Faidherbia → limoneux, Acacia senegal / seyal → sableux) | `agents/drone_ia_agent.py :: TABLE_ESPECE_TEXTURE` | Important [À CONFIRMER avec l'agronome] |
+| Valeurs fictives du capteur | Mesures réelles du capteur | Champs préremplis (pH 6,2, humidité 45, N 40, P 20, K 30, conductivité 0,8) envoyés comme mesures si non modifiés ; température et luminosité jamais envoyées | `SoilAnalysisFlow.tsx` | Important |
 | Irrigation | ET0 (Penman-Monteith) → ETc → net → brut → volume | Chaîne conforme ; ET0 pris tel quel chez Open-Meteo (FAO-56) et non recalculé ; un seul jour de prévision ; Kc de mi-saison uniquement ; arrondi du besoin brut avant multiplication par la surface (22 100 L au lieu de ≈ 22 111 L dans l'exemple) | `agents/irrigation_agent.py` | Mineur |
 | Règle de prudence N-P-K | Pas de dose sans calibration validée | **Conforme**, à 3 niveaux : capteur (drapeau toujours vrai), fertilisation (mention qualitative), AgriBot (blocage déterministe des doses) | `capteur_agent.py`, `fertilisation_agent.py`, `agribot_postcontrole.py :: contient_dose_chiffree` | Conforme |
 | AgriBot ne calcule rien | Reformule les résultats | Pas de calcul agronomique ; consigne + garde-fous anti-chiffres. Mais il peut répondre en « conseil général » avec ses propres connaissances (étiqueté et non vérifié) | `agribot_prompt.py`, `routers/agribot.py` | Mineur |
-| Savoirs endogènes vs science | Présentés avec leur niveau de validation, sans trancher | Règle codée dans le prompt ; mais la table des savoirs est vide, donc jamais exercé en pratique ; `statut_validation` n'est jamais mis à jour (seul le score de votes sert) | `agribot_prompt.py`, `rag.py` | Important |
+| Savoirs endogènes vs science | Présentés avec leur niveau de validation, sans trancher | Règle codée dans le prompt ; mais la table des savoirs est vide, donc jamais exercé en pratique | `agribot_prompt.py`, `rag.py` | Important |
 | Choix de culture | Croise sol, fertilité, climat, saison | Texture + pH + saison (fixée à « hivernage ») ; le climat est ignoré | `agents/culture_agent.py`, `SoilAnalysisFlow.tsx` | Mineur |
-| Capteur 8-en-1 | Mesure sur le terrain | Saisie manuelle ; température et luminosité jamais transmises | `SoilAnalysisFlow.tsx` | Mineur |
-| Végétation indicatrice | 7 espèces | 8 classes (ajout d'Acacia tortilis, sans texture associée) | `modeles_ia/bioclip/classes.json` | Mineur |
-
----
+| Végétation indicatrice | « Huit catégories retenues » (section 4.2.1) | 8 classes dont Acacia tortilis (sans texture associée) : **conforme** à la version actuelle du document | `modeles_ia/bioclip/classes.json` | Conforme |
+| Taille du dataset | « environ 200 images par espèce » (sections 4.2.3 et 15) | 1 069 images pour 8 espèces, soit ≈ 134 par espèce | `modeles_ia/bioclip/resume.json` | À mettre à jour dans le mémoire |
 
 ## 15. CODE MORT ET ÉLÉMENTS OBSOLÈTES
 
@@ -798,8 +795,8 @@ Remarque : le premier appel à `/api/ia/espece` télécharge BioCLIP depuis Hugg
 | `pages/MarketplacePage.tsx` | Aucune route | `pages/` |
 | `components/GeoScanner.tsx` + `utils/geoUtils.ts` | Importés nulle part ailleurs qu'entre eux | `components/`, `utils/` |
 | `pages/SoilAnalysisPage.tsx` + `public/my_model/` + TensorFlow.js + Teachable Machine | Route `/analyse-sol` encore active mais hors menu ; écrit dans une table `analyses` absente des scripts SQL ; source du conflit de dépendances (`--legacy-peer-deps`) | `pages/`, `public/`, `package.json` |
-| `simuler_drone_ia` / `drone_ia_graine` | Paramètres de fusion qui ne simulent plus rien (renvoient `modele_non_disponible`) ; commentaire du schéma encore « STUB » | `schemas.py`, `routers/diagnostic.py` |
 | Commentaires périmés | `ZoneHomogeneCreate` et `drone_inference_service.py` parlent encore d'un agent Drone/IA « stub » ou recommandent EfficientNet, alors que BioCLIP est utilisé | `schemas.py`, `services/drone_inference_service.py` |
+| Écrans simulés de la grande surface | `large-auto-confirmed`, `large-auto-scanning`, `large-auto-fertility`, `GRID_ZONES` (fausses doses) : hors parcours mais toujours dans le code | `pages/SoilAnalysisFlow.tsx` |
 | `RESERVE_UTILE_MM_PAR_TEXTURE` | Ancienne table, plus utilisée par l'agent Irrigation | `agents/cultures_reference.py` |
 | Routes jamais appelées par le front | `/api/diagnostic/soilgrids`, `/api/diagnostic/capteur`, `/api/itk/{id}/tracabilite`, `/api/parcelles/{id}`, `/drone/images`, `/zonage`, `/api/savoirs/{id}/media`, `/api/agribot/contexte` | `routers/` |
 | `README.md` | Décrit Gemini, Teachable Machine, la route `/admis`, une page météo et des variables Gemini : ne correspond plus à la plateforme | racine |
@@ -813,28 +810,34 @@ Remarque : le premier appel à `/api/ia/espece` télécharge BioCLIP depuis Hugg
 
 ## 16. RÉSUMÉ EN 10 LIGNES
 
-1. Solide : backend FastAPI propre, agents SMA séparés et documentés, ITK complet avec traçabilité ligne par ligne.
+1. Solide : backend FastAPI propre, agents SMA séparés et documentés, ITK complet avec traçabilité ligne par ligne (y compris l'arbitrage du diagnostic).
 2. Solide : règle de prudence N-P-K respectée de bout en bout (capteur, fertilisation, AgriBot).
-3. Solide : AgriBot RAG sur 2422 fragments (40 documents), avec garde-fous déterministes, historique et vidéos.
-4. Solide : modèle BioCLIP crédible (89,7 % de précision, 99,1 % en top-3, validation croisée 88,7 %), 23 tests qui passent.
-5. Fragile : la fusion ne suit pas la méthodologie (hiérarchie unique, texture seulement, pas d'arbitrage à 3 niveaux).
-6. Fragile : la végétation indicatrice n'atteint jamais la fusion depuis l'interface ; la grande surface et les photos petite surface sont simulées.
-7. Fragile : tout le travail BioCLIP et l'initialisation SoilGrids ne sont pas commités ; BioCLIP absent de l'image Docker.
-8. **Correction urgente 1** : envoyer `especes_observees` (photos confirmées) à `POST /api/diagnostic/fusion`, pour que la 4e source participe réellement.
-9. **Correction urgente 2** : aligner la fusion sur la méthodologie (pédologie + végétation co-validées > SoilGrids pour la texture ; SoilGrids > capteur pour le pH/la fertilité, y compris le pH envoyé à l'ITK ; 3 niveaux de désaccord).
-10. **Correction urgente 3** : commiter le travail en cours (BioCLIP, `/api/ia/espece`, `/api/analyse/initialiser`) et copier `modeles_ia/` dans l'image Docker, pour que la démo soit reproductible.
+3. Solide : AgriBot RAG sur 2422 fragments (40 documents), avec garde-fous déterministes, historique, vidéos et cartes de variétés.
+4. Solide : modèle BioCLIP crédible (89,7 % de précision, 99,1 % en top-3, validation croisée 88,7 %), 50 tests qui passent.
+5. Solide depuis le 2026-10-10 : la fusion suit la méthodologie (deux hiérarchies, trois niveaux de désaccord, recommandation de nouvelle mesure), et les quatre sources atteignent la fusion depuis l'interface.
+6. Solide : tout le travail est commité ; initialisation SoilGrids à l'ouverture, enregistrement d'un diagnostic initial complété par la fusion.
+7. Fragile : la **structure fonctionnelle** n'existe pas (ni code, ni colonne) alors que la méthodologie la demande.
+8. Fragile : le capteur est prérempli de **valeurs fictives** envoyées comme mesures ; le zonage en plusieurs zones n'est pas branché ; la table espèce → texture ne suit pas la section 4.2.1.
+9. Fragile : l'authentification (le backend ne vérifie aucun jeton), le hors-ligne (aucun diagnostic sans réseau), et BioCLIP absent de l'image Docker.
+10. À faire : écrans simulés à supprimer, `README.md` à réécrire, version de scikit-learn figée à 1.8.0 pour que la tête BioCLIP se charge.
 
 ---
 
 ## 17. LISTE DES [À CONFIRMER]
 
-1. Versions exactes non figées dans `requirements.txt` (httpx, numpy, supabase, joblib, transformers, pillow, pytest) et version de Postgres / pgvector côté Supabase.
-2. Emplacement du notebook d'entraînement BioCLIP et du dataset de 1069 images ; origine des photos.
+1. Version de Postgres / pgvector côté Supabase, et versions non figées dans `requirements.txt` (les versions installées sont indiquées au §2).
+2. Emplacement du notebook d'entraînement BioCLIP et du dataset de 1069 images ; origine des photos ; méthode de séparation entraînement / test (par arbre ou par site ? risque de fuite si plusieurs photos du même arbre).
 3. Matrice de confusion du modèle (non présente dans le dépôt).
 4. Temps d'inférence réel de BioCLIP (seulement « ~0,5 s CPU » dans un commentaire) et taille du téléchargement du modèle.
-5. Étapes `large-auto-corners` / `large-auto-confirmed` : le tracé GPS des coins est-il réellement enregistré quelque part ?
-6. Usage exact de `GET /api/savoirs/{id}` par le front.
-7. `VITE_GEMINI_API_KEY` / `VITE_GEMINI_PROJECT_ID` : confirmés comme lus par aucun code actuel (recherche faite), mais encore présents dans `.env.local`.
-8. Forme exacte d'appel des scripts d'ingestion (`python -m scripts.…` ou `python scripts/…`).
-9. Version minimale de Node (l'image Docker utilise Node 20).
-10. Existence réelle de la table `analyses` dans le projet Supabase (utilisée par l'ancienne page `/analyse-sol`, absente des scripts SQL).
+5. Usage exact de `GET /api/savoirs/{id}` par le front.
+6. `VITE_GEMINI_API_KEY` / `VITE_GEMINI_PROJECT_ID` : lus par aucun code actuel, mais encore présents dans `.env.local`.
+7. Forme exacte d'appel des scripts d'ingestion (`python -m scripts.…` ou `python scripts/…`).
+8. Version minimale de Node (l'image Docker utilise Node 20).
+9. Existence réelle de la table `analyses` dans le projet Supabase (utilisée par l'ancienne page `/analyse-sol`, absente des scripts SQL).
+10. Seuils de l'arbitrage (20 / 40 points de pourcentage pour la texture, 0,5 / 1 pour le pH) et centres des classes de texture : marqués « à valider par un agronome » dans le code.
+11. Table espèce → texture : lien avec la section 4.2.1 de la méthodologie (voir §14).
+12. Définition et seuils de la **structure fonctionnelle** (classes, règles à partir de l'infiltration et du ressuyage).
+13. Ordre du test pédologique (avant la fusion, comme documenté, ou optionnel après) et critère d'entrée petite / grande surface (surface ou hétérogénéité).
+14. Valeurs préremplies du capteur : à supprimer ?
+15. Architecture exacte du modèle Teachable Machine de `public/my_model/` (MobileNet ?) et son usage éventuel.
+16. Déploiement visé (Docker existe, mais l'image backend ne contient pas `modeles_ia/`).

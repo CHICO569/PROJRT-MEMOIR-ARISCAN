@@ -38,7 +38,13 @@ def _get_engine() -> AsyncEngine:
         connect_args = {}
         if ":6543" in settings.database_url:
             connect_args["statement_cache_size"] = 0
-        _engine = create_async_engine(settings.database_url, echo=False, connect_args=connect_args)
+        _engine = create_async_engine(
+            settings.database_url,
+            echo=False,
+            pool_pre_ping=True,
+            pool_recycle=300,
+            connect_args=connect_args,
+        )
     return _engine
 
 

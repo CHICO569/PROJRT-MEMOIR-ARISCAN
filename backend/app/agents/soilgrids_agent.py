@@ -4,25 +4,17 @@ Rôle : reçoit des coordonnées GPS, interroge l'API SoilGrids v2.0 (ISRIC) et
 retourne une estimation pédologique harmonisée avec un niveau de confiance dépendant
 du nombre de propriétés effectivement renvoyées par l'API.
 
-Choix méthodologique — profondeurs différenciées par usage (corrige une incohérence
-relevée par l'utilisateur : la version précédente interrogeait uniquement 0-5cm pour
-tout, alors que fertilisation_agent.py convertit les concentrations en kg/ha sur
-0-20cm de profondeur racinaire — un vrai décalage entre la couche mesurée et la
-couche utilisée pour le calcul de fertilisation) :
-  - Texture (argile/sable/limon) : reste sur 0-5cm. Justification : c'est la couche
-    directement observable et comparable à un test pédologique manuel de surface
-    (manipulation, sédimentation) réalisé par l'agriculteur sur le terrain — élargir
-    la texture à 0-30cm la rendrait incohérente avec l'Agent Pédologique, qui décrit
-    lui aussi une observation de surface.
-  - Fertilité (pH, carbone organique, azote total, CEC) : moyenne pondérée par
-    épaisseur des couches 0-5cm / 5-15cm / 15-30cm (poids 5/10/15, total 30cm),
-    puisque SoilGrids v2.0 ne fournit pas nativement de couche unique "0-30cm" - c'est
-    l'approximation la plus proche demandée. Se rapproche ainsi de la profondeur
-    racinaire utilisée par l'Agent Fertilisation (20cm), tout en restant représentatif
-    du profil 0-30cm généralement utilisé en agronomie pour les diagnostics de
-    fertilité. Une couche partiellement absente (ex. 15-30cm sans donnée) est gérée en
-    renormalisant les poids sur les couches disponibles, pas en excluant la propriété
-    entière.
+Rôle dans l'architecture dual-source AgriScan+ :
+  - iSDAsoil (isdasoil_agent.py) : source primaire, 30 m, spécifique Afrique →
+    alimente le diagnostic principal et la fusion comme source « soilgrids ».
+  - SoilGrids (ce fichier) : source secondaire, 250 m, mondiale → appel en parallèle
+    pour comparaison et enrichissement de sources_json. Résultat stocké sous la clé
+    « soilgrids_reference » dans la réponse du routeur et dans diagnostics.sources_json.
+
+Choix méthodologique — profondeurs :
+  - Texture : couche 0-5cm (observable et comparable au test pédologique de surface).
+  - Fertilité : moyenne pondérée 0-5/5-15/15-30cm (poids 5/10/15) pour se rapprocher
+    de la profondeur racinaire de 20 cm de l'agent Fertilisation.
 """
 
 import httpx
@@ -30,7 +22,6 @@ import httpx
 SOILGRIDS_URL = "https://rest.isric.org/soilgrids/v2.0/properties/query"
 
 DEPTH_TEXTURE = "0-5cm"
-# Poids = épaisseur en cm de chaque couche, pour une moyenne pondérée équivalente à 0-30cm.
 DEPTHS_FERTILITE_POIDS: dict[str, float] = {"0-5cm": 5, "5-15cm": 10, "15-30cm": 15}
 
 PROPRIETES_TEXTURE = {
@@ -62,40 +53,33 @@ def _valeur_convertie(layer: dict, depth_label: str) -> float | None:
     mean_raw = depth_layer.get("values", {}).get("mean") if depth_layer else None
     if mean_raw is None:
         return None
-    # Le facteur de conversion vers l'unité cible (ex. g/kg -> %) est fourni par
-    # l'API elle-même dans unit_measure.d_factor, plutôt que codé en dur ici.
     d_factor = layer.get("unit_measure", {}).get("d_factor", 1) or 1
     return mean_raw / d_factor
 
 
 def _moyenne_ponderee_0_30cm(layer: dict) -> float | None:
-    """Moyenne pondérée par épaisseur sur les couches 0-5/5-15/15-30cm disponibles.
-    Renormalise les poids si une couche manque plutôt que d'abandonner la propriété."""
+    """Moyenne pondérée par épaisseur sur les couches disponibles (renormalise si
+    une couche manque plutôt que d'abandonner la propriété)."""
     valeurs_poids: list[tuple[float, float]] = []
     for depth_label, poids in DEPTHS_FERTILITE_POIDS.items():
         valeur = _valeur_convertie(layer, depth_label)
         if valeur is not None:
             valeurs_poids.append((valeur, poids))
-
     if not valeurs_poids:
         return None
-
     somme_poids = sum(poids for _, poids in valeurs_poids)
     return sum(valeur * poids for valeur, poids in valeurs_poids) / somme_poids
 
 
 async def query_soilgrids(lat: float, lon: float, *, timeout: float = 30.0) -> dict:
-    """Interroge SoilGrids v2.0 pour les coordonnées données et retourne un résultat
-    harmonisé. Lève SoilGridsError en cas d'échec réseau/HTTP."""
+    """Interroge SoilGrids v2.0 — utilisé comme source de référence/comparaison
+    (source secondaire). Lève SoilGridsError en cas d'échec réseau/HTTP."""
 
     toutes_proprietes = list(PROPRIETES_TEXTURE.keys()) + list(PROPRIETES_FERTILITE.keys())
     params = {
         "lon": lon,
         "lat": lat,
         "property": toutes_proprietes,
-        # On demande les 3 couches pour toutes les propriétés en un seul appel réseau
-        # (moins coûteux que 2 requêtes) ; seules les propriétés de fertilité utilisent
-        # les couches au-delà de 0-5cm, voir _moyenne_ponderee_0_30cm.
         "depth": list(DEPTHS_FERTILITE_POIDS.keys()),
         "value": "mean",
     }
@@ -132,7 +116,7 @@ async def query_soilgrids(lat: float, lon: float, *, timeout: float = 30.0) -> d
     manquantes = len(proprietes_manquantes)
     if manquantes == 0:
         niveau_confiance = "eleve"
-    elif manquantes <= total_proprietes // 3:  # jusqu'à ~2 propriétés manquantes sur 7
+    elif manquantes <= total_proprietes // 3:
         niveau_confiance = "moyen"
     else:
         niveau_confiance = "faible"

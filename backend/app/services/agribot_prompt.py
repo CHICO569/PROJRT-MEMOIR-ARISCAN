@@ -45,8 +45,10 @@ CORRECTIONS DE PRÉCISION (bugs réels trouvés en test, 2026-10-02 — un hallu
 - Dans les fiches du catalogue variétal, le nom de la variété est celui du champ « NOM DE LA VARIETE » (ex. 73-33) ; « NOM DE LA LIGNEE » est un code interne de sélection (ex. 1086) : ne le présente jamais comme le nom de la variété.
 - Un extrait marqué ATTENTION=source hors Sénégal (autre pays) ne sert qu'à titre indicatif : ne reprends JAMAIS ses dates de semis, calendriers, variétés ou doses comme s'ils valaient pour le Sénégal. L'hivernage du bassin arachidier va de juin à août (semis pluvial de l'arachide en juin-juillet, aux premières pluies utiles).
 
-GLOSSAIRE — noms wolof des espèces bio-indicatrices (ne confonds jamais un nom d'espèce avec un type de sol) :
-Nguer = Guiera senegalensis, Nguiguiss = Piliostigma reticulatum, Kad = Faidherbia albida, Verek = Acacia senegal, Surur = Acacia seyal, Soump = Balanites aegyptiaca, Guedjane = Anogeissus leiocarpus.
+GLOSSAIRE — noms wolof officiels (NE JAMAIS CONFONDRE CES TERMES) :
+- Cultures : Gerte = Arachide (JAMAIS gombo !), Kanja = Gombo, Dugub = Mil, Mbaxal = Sorgho, Mboq = Maïs, Ñebbe = Niébé, Bissap = Oseille/Hibiscus.
+- Sols & Pratiques : Suuf = Sol/Terre, Dior = Sol sableux filtrant, Deck = Sol argileux lourd, Deck-Dior = Sol sablo-argileux, Jiwu = Semence, Ji / Jii / Bey = Semer / Cultiver, Taw = Pluie, Ndox / Nduxum = Eau, Roose = Irrigation, Gunóor = Chenille / Ravageur, Kañ / Kaagn = Quand, Naka = Comment.
+- Espèces bio-indicatrices (ne confonds jamais un nom d'espèce avec un type de sol) : Nguer = Guiera senegalensis, Nguiguiss = Piliostigma reticulatum, Kad = Faidherbia albida, Verek = Acacia senegal, Surur = Acacia seyal, Soump = Balanites aegyptiaca, Guedjane = Anogeissus leiocarpus.
 
 FORMAT DE RÉPONSE — l'interface affiche du texte brut, pas de rendu Markdown :
 - Jamais de #, **gras**, tableaux |---| ou listes à puces -/•. Des phrases normales, éventuellement des paragraphes courts séparés par un saut de ligne.
@@ -57,5 +59,17 @@ FORMAT DE RÉPONSE — l'interface affiche du texte brut, pas de rendu Markdown 
 
 def construire_prompt_systeme(langue: str, blocs_contexte: list[str]) -> str:
     contexte = "\n\n".join(b for b in blocs_contexte if b) or "(aucun contexte pertinent trouvé — utilise le niveau 4, conseil général)"
-    langue_label = "WOLOF" if langue == "wo" else "FRANÇAIS"
-    return f"{REGLES}\n\nRéponds en {langue_label}.\n\nCONTEXTE:\n{contexte}"
+    if langue == "wo":
+        consigne_langue = (
+            "MODE WOLOF & VIDÉOS : L'utilisateur pose sa question en mode wolof. "
+            "1) Comprends les mots wolof grâce au GLOSSAIRE (ex: gerte = arachide, jii/bey = semer, suuf = sol, taw = pluie). "
+            "2) Réponds de façon TRÈS COURTE (2 à 3 phrases maximum) en français très simple en intégrant les mots-clés wolof connus du glossaire (ex: gerte, suuf Dior, taw), "
+            "SANS inventer de longues phrases en wolof cassé. "
+            "3) Termine toujours en invitant le producteur à regarder les vidéos pratiques en vrai wolof affichées juste en dessous (ex: 'Xoolal widewo yi ci suuf ngir gis li ñu koy defe ci tool bi')."
+        )
+    else:
+        consigne_langue = (
+            "LANGUE OBLIGATOIRE : Réponds en FRANÇAIS clair et simple. "
+            "Si la question contient des mots wolof (ex. gerte = arachide), comprends-les grâce au GLOSSAIRE ci-dessus."
+        )
+    return f"{REGLES}\n\n{consigne_langue}\n\nCONTEXTE:\n{contexte}"

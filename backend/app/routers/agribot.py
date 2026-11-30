@@ -27,11 +27,16 @@ from app.services.agribot_cartes import (
     extraire_cartes_varietes,
     question_sur_varietes,
 )
+from app.config import settings
 from app.services.agribot_prompt import PREFIXE_CONSEIL_GENERAL, construire_prompt_systeme
 from app.services.agribot_videos import rechercher_videos_pertinentes
 from app.services.embeddings import EmbeddingError, EmbeddingIndisponibleError, generer_embedding
 from app.services.mistral_chat import ChatError, ChatIndisponibleError, generer_reponse_chat
-from app.services.rag import rechercher_references_pertinentes, rechercher_savoirs_pertinents
+from app.services.rag import (
+    rechercher_references_par_mots_cles,
+    rechercher_references_pertinentes,
+    rechercher_savoirs_pertinents,
+)
 
 router = APIRouter(prefix="/api/agribot", tags=["agribot"])
 
@@ -235,10 +240,9 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
         if intention == "savoir_local":
             savoirs = await rechercher_savoirs_pertinents(db, embedding_question)
     except (EmbeddingIndisponibleError, EmbeddingError):
-        # RAG indisponible : avec les données de la parcelle on peut encore répondre,
-        # mais sinon on ne bascule PAS en silence en "conseil général" sans sources (bug
-        # réel 2026-10-08 : réponse non sourcée juste après un redémarrage) — erreur claire.
-        if not a_contexte_parcelle:
+        # Repli lexical PostgreSQL quand l'API d'embeddings est indisponible (ex: quota Mistral)
+        references = await rechercher_references_par_mots_cles(db, payload.question)
+        if not references and not a_contexte_parcelle and not settings.groq_api_key:
             raise HTTPException(status_code=503, detail="Service momentanément indisponible, réessayez.")
 
     blocs.append(_formater_references(references))
@@ -296,7 +300,14 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     reponse_degeneree = False
     if contient_repetition_suspecte(reponse):
         try:
-            reponse_reessai = await generer_reponse_chat(messages)
+            messages_courts = [
+                *messages,
+                {
+                    "role": "user",
+                    "content": "Réponds de façon très courte et claire en 3 phrases maximum sans répéter les mêmes mots.",
+                },
+            ]
+            reponse_reessai = await generer_reponse_chat(messages_courts)
             if contient_repetition_suspecte(reponse_reessai):
                 reponse_degeneree = True
                 reponse = (
@@ -462,7 +473,15 @@ async def post_repondre(payload: AgriBotRepondreRequest, db: AsyncSession = Depe
     # 4e revue (2026-09-25) : suggestion vidéo Access Agriculture, jamais pour un
     # refus hors-sujet (déjà retourné plus haut avant ce point) — voir
     # agribot_videos.py pour le matching par mots-clés fr/wo.
-    videos = await rechercher_videos_pertinentes(db, payload.question, payload.langue)
+    videos = await rechercher_videos_pertinentes(
+        db, payload.question, payload.langue, limite=3 if payload.langue == "wo" else 2
+    )
+
+    if payload.langue == "wo" and videos and not a_contexte_parcelle:
+        reponse = (
+            "Nanga def ! Gis nañu ay widewo yu baax ci wolof ngir sa laaj. "
+            "Bësal ci widewo yi ci suuf ngir dégg te gis li ñu koy defe ci tool bi."
+        )
 
     if payload.user_id:
         db.add_all([

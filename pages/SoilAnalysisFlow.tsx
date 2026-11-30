@@ -7,7 +7,7 @@ import {
   Square, FileSpreadsheet, Eye, ArrowLeft
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../App';
 import { LabStepModal } from '../components/LabSteps';
 
@@ -183,6 +183,10 @@ const GRID_ZONES = [
 
 const SoilAnalysisFlow: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation() as any;
+  const parcellePreselectionnee = location?.state?.parcellePreselectionnee as
+    | { id: string; nom: string; lat: number; lon: number; surface_m2: number }
+    | undefined;
   const { user, isDemoMode } = useAuth();
 
   // Unified state machine
@@ -224,7 +228,9 @@ const SoilAnalysisFlow: React.FC = () => {
   // '' = test non réalisé (possible seulement en grande surface : la fusion accepte alors
   // l'absence de l'Agent Pédologique).
   const [textureManuelle, setTextureManuelle] = useState<'sableux' | 'limoneux' | 'argileux' | 'sablo-argileux' | ''>('sableux');
-  const [surfaceM2, setSurfaceM2] = useState('500');
+  const [surfaceM2, setSurfaceM2] = useState(
+    parcellePreselectionnee?.surface_m2 ? String(parcellePreselectionnee.surface_m2) : '500'
+  );
   const [photosIA, setPhotosIA] = useState<PhotoIA[]>([]);
   // 4 tests pédologiques complémentaires à la texture (méthodologie section 4.4) —
   // tous optionnels ("si l'utilisateur décide de le faire") : l'Agent Pédologique
@@ -342,6 +348,13 @@ const SoilAnalysisFlow: React.FC = () => {
   // l'utilisateur : sans ça, les données SoilGrids d'un point par défaut passaient pour
   // celles de sa parcelle).
   const obtenirPosition = (): Promise<{ lat: number; lon: number; repli: boolean }> => {
+    if (parcellePreselectionnee) {
+      return Promise.resolve({
+        lat: parcellePreselectionnee.lat,
+        lon: parcellePreselectionnee.lon,
+        repli: false,
+      });
+    }
     return new Promise((resolve) => {
       if (!navigator.geolocation) {
         resolve({ ...COORDS_REPLI, repli: true });
@@ -446,27 +459,35 @@ const SoilAnalysisFlow: React.FC = () => {
       let zoneId: string | undefined = analyseInitiale?.zoneId ?? undefined;
 
       if (persistanceActive && !zoneId) {
-        const parcelleResponse = await fetch(`${API_BASE_URL}/api/parcelles`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            nom: `Parcelle du ${new Date().toLocaleDateString('fr-FR')}`,
-            lat,
-            lon,
-            surface_m2: surfaceValide,
-            user_id: user!.id,
-          }),
-        });
-        if (!parcelleResponse.ok) {
-          throw new Error(`La création de la parcelle a échoué (HTTP ${parcelleResponse.status})`);
+        let parcelleIdExistant =
+          parcellePreselectionnee?.id && !parcellePreselectionnee.id.startsWith('local-')
+            ? parcellePreselectionnee.id
+            : null;
+
+        if (!parcelleIdExistant) {
+          const parcelleResponse = await fetch(`${API_BASE_URL}/api/parcelles`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              nom: `Parcelle du ${new Date().toLocaleDateString('fr-FR')}`,
+              lat,
+              lon,
+              surface_m2: surfaceValide,
+              user_id: user!.id,
+            }),
+          });
+          if (!parcelleResponse.ok) {
+            throw new Error(`La création de la parcelle a échoué (HTTP ${parcelleResponse.status})`);
+          }
+          const parcelleData = await parcelleResponse.json();
+          parcelleIdExistant = parcelleData.id;
         }
-        const parcelleData = await parcelleResponse.json();
 
         const zoneResponse = await fetch(`${API_BASE_URL}/api/parcelles/zones`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            parcelle_id: parcelleData.id,
+            parcelle_id: parcelleIdExistant,
             numero_zone: 1,
             point_mesure_lat: lat,
             point_mesure_lon: lon,

@@ -20,9 +20,9 @@ from app.models import RessourceVideo
 # (mots-clés fr+wo, thème) — ordre = priorité de correspondance.
 THEMES_PAR_MOTS_CLES: list[tuple[tuple[str, ...], str]] = [
     (("striga", "nduxum"), "striga"),
-    (("niébé", "niebe", "nebe", "ňebe", "haricot"), "niebe"),
+    (("niébé", "niebe", "nebe", "ňebe", "ñebbe", "haricot"), "niebe"),
     (("arachide", "gerte"), "arachide"),
-    (("gombo", "kanjj", "kañjj"), "gombo"),
+    (("gombo", "kanjj", "kañjj", "kanja", "kandia"), "gombo"),
     (("oignon", "soble"), "oignon"),
     (("piment", "kaani"), "piment"),
     (("tomate", "tamaté", "tamaate"), "tomate"),
@@ -30,12 +30,12 @@ THEMES_PAR_MOTS_CLES: list[tuple[tuple[str, ...], str]] = [
     (("riz", "ceeb"), "riz"),
     (("sésame", "sesame", "sesaam"), "sesame"),
     (("maïs", "mais", "mboq"), "mais"),
-    (("mil", "sorgho", "dugub"), "mil_sorgho"),
+    (("mil", "sorgho", "dugub", "mbaxal"), "mil_sorgho"),
     (("manguier", "mangue", "cajou", "verger", "arbre fruitier", "maango", "darkase", "darkasse"), "arboriculture_fruits"),
-    (("irrigation", "arrosage", "goutte à goutte", "goutte-à-goutte", "roose"), "irrigation"),
-    (("semence", "semis", "graine", "jiwu"), "semences_semis"),
-    (("ravageur", "insecte", "chenille", "nématode", "nematode", "maladie", "gunóor"), "maraichage_protection"),
-    (("fertilité", "fertilite", "compost", "engrais vert", "conservation du sol", "suuf"), "fertilite_conservation_sol"),
+    (("irrigation", "arrosage", "goutte à goutte", "goutte-à-goutte", "roose", "ndox"), "irrigation"),
+    (("semence", "semis", "graine", "jiwu", "jii", "semer", "bey", "taw"), "semences_semis"),
+    (("ravageur", "insecte", "chenille", "nématode", "nematode", "maladie", "gunóor", "gunoor"), "maraichage_protection"),
+    (("fertilité", "fertilite", "compost", "engrais vert", "conservation du sol", "suuf", "dior", "deck", "nguer", "kad"), "fertilite_conservation_sol"),
 ]
 
 

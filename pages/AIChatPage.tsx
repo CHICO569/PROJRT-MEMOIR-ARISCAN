@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2, Menu, X, Plus, Search, Trash2, Mic, Volume2, VolumeX } from 'lucide-react';
+import { Send, Bot, ArrowLeft, RefreshCw, Languages, Loader2, Menu, X, Plus, Search, Trash2, Mic, Volume2, VolumeX, Play, Video } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as ReactRouterDOM from 'react-router-dom';
 import { useAuth } from '../App';
@@ -555,6 +555,38 @@ const AIChatPage: React.FC = () => {
                           {lectureEnCours === i ? 'Arrêter' : 'Écouter'}
                         </button>
                       )}
+                      {m.role === 'model' && m.videos && m.videos.length > 0 && (
+                        <div className="mt-5 pt-4 border-t border-gray-100 space-y-3">
+                          <p className="text-xs font-black uppercase tracking-wider text-[#1B4332] flex items-center gap-2">
+                            <Video className="w-5 h-5 text-[#2D6A4F]" />
+                            {lang === 'wo' ? 'Widewo yi ci wolof (Access Agriculture) :' : 'Vidéos pratiques associées :'}
+                          </p>
+                          <div className="grid grid-cols-1 gap-3">
+                            {m.videos.map((v, vi) => (
+                              <a
+                                key={vi}
+                                href={v.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={v.titre}
+                                className="flex items-center gap-4 p-4 rounded-3xl bg-[#1B4332] text-white shadow-md hover:bg-[#2D6A4F] transition-all group"
+                              >
+                                <div className="w-12 h-12 shrink-0 rounded-2xl bg-[#D4A373] text-[#1B4332] flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+                                  <Play className="w-6 h-6 fill-current ml-0.5" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[10px] font-black uppercase tracking-widest text-[#D4A373]">
+                                    {lang === 'wo' ? 'Wolof · Dëggal te xool' : (v.langue === 'wo' ? 'Vidéo en Wolof' : 'Vidéo pratique')}
+                                  </div>
+                                  <div className="text-sm md:text-base font-black leading-snug text-white">
+                                    {v.titre || (lang === 'wo' ? 'Xoolal widewo bi' : 'Voir la vidéo')}
+                                  </div>
+                                </div>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       {m.role === 'model' && (m.sources?.length || m.fiabilite) && (
                         <div className="mt-4 pt-4 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-2">
                           {m.fiabilite && (
@@ -564,7 +596,9 @@ const AIChatPage: React.FC = () => {
                               <span className={`w-2 h-2 rounded-full ${
                                 m.fiabilite === 'elevee' ? 'bg-[#2D6A4F]' : m.fiabilite === 'moyenne' ? 'bg-amber-500' : 'bg-red-500'
                               }`} />
-                              Fiabilité {m.fiabilite === 'elevee' ? 'élevée' : m.fiabilite}
+                              {lang === 'wo'
+                                ? (m.fiabilite === 'elevee' ? 'Wóor na lool' : m.fiabilite === 'moyenne' ? 'Wóor na' : 'Wóor na tuuti')
+                                : `Fiabilité ${m.fiabilite === 'elevee' ? 'élevée' : m.fiabilite}`}
                             </span>
                           )}
                           {m.sources && m.sources.length > 0 && (() => {
@@ -572,7 +606,9 @@ const AIChatPage: React.FC = () => {
                             return (
                               <details className="w-full group">
                                 <summary className="cursor-pointer text-xs font-black uppercase tracking-wide text-[#1B4332] list-none">
-                                  Sources ({sourcesUniques.length}) · <span className="underline">afficher</span>
+                                  {lang === 'wo'
+                                    ? <>Xët yi ({sourcesUniques.length}) · <span className="underline">wone</span></>
+                                    : <>Sources ({sourcesUniques.length}) · <span className="underline">afficher</span></>}
                                 </summary>
                                 <ul className="mt-2 space-y-1 text-xs font-semibold text-gray-500">
                                   {sourcesUniques.map((s, si) => <li key={si}>{s}</li>)}
@@ -580,25 +616,6 @@ const AIChatPage: React.FC = () => {
                               </details>
                             );
                           })()}
-                        </div>
-                      )}
-                      {m.role === 'model' && m.videos && m.videos.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {m.videos.map((v, vi) => (
-                            <a
-                              key={vi}
-                              href={v.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={v.titre}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full bg-[#2D6A4F]/10 text-[#2D6A4F] hover:bg-[#2D6A4F]/20 transition-colors max-w-[260px]"
-                            >
-                              <span className="truncate">
-                                🎥 {v.titre || (lang === 'wo' ? 'Xoolal widewo bi' : 'Voir la vidéo')}
-                                {v.langue === 'wo' && lang !== 'wo' ? ' (wolof)' : ''}
-                              </span>
-                            </a>
-                          ))}
                         </div>
                       )}
                     </div>

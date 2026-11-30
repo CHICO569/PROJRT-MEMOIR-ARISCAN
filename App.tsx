@@ -2,7 +2,7 @@ import 'leaflet/dist/leaflet.css';
 import React, { useState, useEffect, createContext, useContext } from 'react';
 import * as ReactRouterDOM from 'react-router-dom';
 import {
-  Menu, X, Home, Map as MapIcon,
+  Menu, X, Home, Map as MapIcon, MapPin,
   User as UserIcon, Lightbulb,
   Sun, Moon, Sprout, Bot
 } from 'lucide-react';
@@ -22,6 +22,7 @@ import AdminDashboardPage from './pages/AdminDashboardPage';
 import AIChatPage from './pages/AIChatPage';
 import KnowledgePage from './pages/KnowledgePage';
 import InteractiveMapPage from './pages/InteractiveMapPage';
+import MesParcellesPage from './pages/MesParcellesPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SavoirsFormPage from './pages/SavoirsFormPage';
 
@@ -89,6 +90,7 @@ export const useAuth = () => useContext(AuthContext);
 // ici pour que toutes les fonctionnalités principales soient réellement navigables.
 const NAV_LINKS = [
   { name: 'Accueil', path: '/', icon: Home },
+  { name: 'Ma Parcelle', path: '/ma-parcelle', icon: MapPin },
   { name: 'Analyse Sol', path: '/analyse-sol-v2', icon: Sprout },
   { name: 'AgriBot', path: '/chat', icon: Bot },
   { name: 'Savoirs', path: '/savoirs', icon: Lightbulb },
@@ -354,6 +356,7 @@ const AnimatedRoutes: React.FC = () => {
         <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />
         <Route path="/chat" element={<PageTransition><AIChatPage /></PageTransition>} />
         <Route path="/carte" element={<PageTransition><InteractiveMapPage /></PageTransition>} />
+        <Route path="/ma-parcelle" element={<PageTransition><MesParcellesPage /></PageTransition>} />
         {/* BLOC C (squelette savoirs endogènes) : pas encore de lien de menu, page
             atteignable directement par URL pour test — à ajouter à la nav quand la
             connexion Supabase sera confirmée stable. */}

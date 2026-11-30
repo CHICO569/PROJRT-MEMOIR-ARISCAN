@@ -39,7 +39,7 @@ ingestion). Le corpus (~2400 lignes) reste assez petit pour qu'une recherche exa
 rapide — ne pas réintroduire ivfflat sans un vrai REINDEX après CHAQUE ingestion future
 (ou basculer vers HNSW si le corpus grossit significativement)."""
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import defer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -151,9 +151,73 @@ async def rechercher_references_pertinentes(
             "document_url": r.document_url,
             "organisme": r.organisme,
             "zone": r.zone,
-            "contenu": r.contenu,
+            "contenu": r.contenu[:700],
             "similarite": round(1 - dist, 3),
         }
         for r, dist in lignes
         if (1 - dist) >= SEUIL_SIMILARITE
+    ]
+
+
+async def rechercher_references_par_mots_cles(
+    db: AsyncSession, question: str, k: int = 3
+) -> list[dict]:
+    """Repli lexical PostgreSQL (ILIKE) lorsque les embeddings vectoriels sont
+    indisponibles, afin de continuer à sourcer les réponses depuis les fiches ISRA/ANCAR."""
+    import re
+
+    wolof_fr = {
+        "gerte": "arachide",
+        "dugub": "mil",
+        "mbaxal": "sorgho",
+        "suuf": "sol",
+        "jiwu": "semence",
+        "nduxum": "eau",
+        "roose": "irrigation",
+        "gunóor": "ravageur",
+        "bey": "semis",
+        "dior": "sableux",
+        "deck": "argileux",
+    }
+    mots_bruts = [m for m in re.findall(r"[a-zA-ZÀ-ÿ0-9']{4,}", question.lower())]
+    mots = [wolof_fr.get(m, m) for m in mots_bruts if m not in {"quand", "comment", "quel", "quelle", "pour", "dans", "avec", "naka", "lañuy"}]
+    if not mots:
+        return []
+
+    conditions = []
+    for mot in mots[:6]:
+        conditions.append(ReferenceInstitutionnelle.contenu.ilike(f"%{mot}%"))
+        conditions.append(ReferenceInstitutionnelle.document_titre.ilike(f"%{mot}%"))
+
+    resultat = await db.execute(
+        select(ReferenceInstitutionnelle)
+        .options(defer(ReferenceInstitutionnelle.embedding))
+        .where(or_(*conditions))
+        .limit(k * 3)
+    )
+    lignes = resultat.scalars().all()
+
+    lignes_diversifiees = []
+    compte_par_document: dict[str, int] = {}
+    for r in lignes:
+        compte = compte_par_document.get(r.document_source, 0)
+        if compte >= MAX_FRAGMENTS_PAR_DOCUMENT:
+            continue
+        compte_par_document[r.document_source] = compte + 1
+        lignes_diversifiees.append(r)
+        if len(lignes_diversifiees) >= k:
+            break
+
+    return [
+        {
+            "id": str(r.id),
+            "document_source": r.document_source,
+            "document_titre": r.document_titre,
+            "document_url": r.document_url,
+            "organisme": r.organisme,
+            "zone": r.zone,
+            "contenu": r.contenu[:700],
+            "similarite": 0.8,
+        }
+        for r in lignes_diversifiees
     ]

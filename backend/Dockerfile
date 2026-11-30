@@ -17,6 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 
 COPY app ./app
+COPY modeles_ia ./modeles_ia
 
 EXPOSE 8000
 
